@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Binaye — Building Management System
+Binaye is a web-based platform designed to help residential building committees and treasurers manage shared building expenses, calculate apartment contributions, and track payments efficiently.
+This project is developed as part of the **TechTalks Internship Program**.
 
-## Getting Started
+## 1. Project Status
+**Current Phase:** Documentation & Initial Setup
+The Next.js project has been initialized, and the development environment is being prepared for team collaboration.
+We are currently working on:
+- Product Requirements Document (PRD)
+- Technical Design Document (TDD)
+- Technology stack decisions
+- Database design and planning
+- GitHub repository and team collaboration setup
+**Note:** Feature implementation has not started yet.
 
-First, run the development server:
+## 2. Tech Stack
+The initial project setup includes:
+| Technology | Purpose |
+|---|---|
+| Next.js | React framework |
+| React | User interface |
+| TypeScript | Type-safe development |
+| Tailwind CSS | Styling |
+| ESLint | Code quality |
+| npm | Package management |
+Backend and database technologies will be finalized during the technical design phase.
 
+## 3. Getting Started
+### Step 1: Clone the Repository
+```bash
+git clone https://github.com/jihadyaghi/techtalks-binaye-.git
+```
+### Step 2: Navigate to the Project
+```bash
+cd techtalks-binaye
+```
+### Step 3: Install Dependencies
+```bash
+npm install
+```
+This will install all required packages from `package.json`.
+### Step 4: Start the Development Server
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
+### Step 5: Open the Application
+Open your browser and visit:
+http://localhost:3000
+The Next.js application should now be running locally.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 4. Useful Commands
+| Command | Description |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Create a production build |
+| `npm run start` | Start the production server after building |
+| `npm run lint` | Run ESLint, if this script is defined in package.json |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 5. Project Structure
+The project uses the Next.js App Router.
+```text
+techtalks-binaye/                 
+├── public/                # Static assets
+├── src/
+│   └── app/               # Pages, layouts, and styles
+├── package.json           # Dependencies and scripts
+├── package-lock.json      # Dependency lockfile
+├── tsconfig.json          # TypeScript configuration
+├── next.config.ts         # Next.js configuration
+├── .gitignore             # Ignored files
+└── README.md              # Project instructions
+```
+The structure may change as the project evolves.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 6. Team Members
+| Name | Role |
+|---|---|
+| Jihad Ahmad Yaghi | Team Leader |
+| Ahmad Zaher Shaaban | Team Member |
+| Jaafar Mustafa Diab | Team Member |
+| Othman Elias Nsair | Team Member |
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**TechTalks Internship — Binaye Project**
