@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import LogoutButton from "../components/LogoutButton";
 
 type IconName = "overview" | "apartments" | "expenses" | "dues" | "payments" | "activity" | "menu" | "moon" | "bell" | "building" | "help" | "chevron" | "search";
 
@@ -52,7 +53,7 @@ export default function Dashboard() {
     <main className="min-h-screen min-w-0 flex-1 bg-white">
       <header className="flex h-[106px] items-center justify-between border-b border-[#e8ece9] bg-white px-5 sm:px-8 lg:px-8">
         <div className="flex min-w-0 items-center gap-4 sm:gap-5"><button onClick={()=>setMenuOpen(true)} aria-label="Open menu" className="rounded-lg p-2 text-[#718078] lg:hidden"><Icon name="menu"/></button><div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-[#e4ebe6] bg-[#f8faf9] text-[#648775]"><Icon name="building" size={21}/></div><div className="min-w-0"><button className="flex items-center gap-2 text-left text-[13px] font-semibold sm:text-[14px]">Maplewood Residences <span className="text-[#49645a]">⌄</span></button><div className="mt-2 truncate text-[11px] text-[#85918b]">14 Maple Avenue, Brooklyn</div></div></div>
-        <div className="flex shrink-0 items-center gap-3 sm:gap-4"><button className="hidden h-10 items-center gap-2 rounded-md border border-[#e4e9e6] px-3 text-[11px] sm:flex">Building Admin <span>⌄</span></button><span className="hidden h-7 border-l border-[#e6ebe8] sm:block"/><button aria-label="Appearance" className="hidden p-1.5 text-[#839189] sm:block"><Icon name="moon" size={21}/></button><button aria-label="Notifications" className="relative p-1.5 text-[#839189]"><Icon name="bell" size={20}/><i className="absolute right-[6px] top-[4px] h-1.5 w-1.5 rounded-full bg-[#d39861]"/></button><button aria-label="User profile" className="grid h-10 w-10 place-items-center rounded-full bg-[#f2eee5] text-[11px] font-medium text-[#927e5d]">AM</button></div>
+        <div className="flex shrink-0 items-center gap-3 sm:gap-4"><button className="hidden h-10 items-center gap-2 rounded-md border border-[#e4e9e6] px-3 text-[11px] sm:flex">Building Admin <span>⌄</span></button><span className="hidden h-7 border-l border-[#e6ebe8] sm:block"/><button aria-label="Appearance" className="hidden p-1.5 text-[#839189] sm:block"><Icon name="moon" size={21}/></button><button aria-label="Notifications" className="relative p-1.5 text-[#839189]"><Icon name="bell" size={20}/><i className="absolute right-[6px] top-[4px] h-1.5 w-1.5 rounded-full bg-[#d39861]"/></button><button aria-label="User profile" className="grid h-10 w-10 place-items-center rounded-full bg-[#f2eee5] text-[11px] font-medium text-[#927e5d]">AM</button><LogoutButton/></div>
       </header>
       <div className="flex h-[52px] items-center gap-3 border-b border-[#edf0ee] bg-white px-5 text-[11px] text-[#84918a] sm:px-8 lg:px-8"><span>Workspace</span><span className="text-[#b2bbb6]">›</span><span>{active}</span></div>
       <section aria-label="Blank dashboard content area" className="min-h-[calc(100vh-158px)] bg-white" />

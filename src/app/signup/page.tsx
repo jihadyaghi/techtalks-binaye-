@@ -13,15 +13,7 @@ import {
   validateEmail,
   validatePassword,
 } from "../components/AuthLayout";
-
-// Fake sign up for now (no backend yet).
-async function signup(name: string, email: string) {
-  await new Promise((r) => setTimeout(r, 1000));
-  if (email === "demo@test.com") {
-    return { ok: false as const, error: "An account with this email already exists." };
-  }
-  return { ok: true as const, user: { name, email } };
-}
+import { signup } from "../actions/auth";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -45,11 +37,18 @@ export default function SignupPage() {
     if (newErrors.name || newErrors.email || newErrors.password) return;
 
     setLoading(true);
-    const result = await signup(name, email);
+    try {
+      const result = await signup(name, email, password);
+      if (result.ok) {
+        router.replace("/dashboard");
+        router.refresh();
+        return;
+      }
+      setFormError(result.error);
+    } catch {
+      setFormError("Something went wrong. Please try again.");
+    }
     setLoading(false);
-
-    if (result.ok) router.push("/dashboard");
-    else setFormError(result.error);
   }
 
   return (

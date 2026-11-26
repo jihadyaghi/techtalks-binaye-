@@ -13,14 +13,18 @@ import {
   validateEmail,
   validatePassword,
 } from "../components/AuthLayout";
+import { login } from "../actions/auth";
 
-// Fake login for now (no backend yet). Demo: demo@test.com / password123
-async function login(email: string, password: string) {
-  await new Promise((r) => setTimeout(r, 1000));
-  if (email === "demo@test.com" && password === "password123") {
-    return { ok: true as const };
-  }
-  return { ok: false as const, error: "Invalid email or password." };
+// Where to go after login: the private page the user was sent away from, if any.
+function callbackPath() {
+  const target = new URLSearchParams(window.location.search).get("callbackUrl");
+  if (!target) return "/dashboard";
+  try {
+    const url = new URL(target, window.location.origin);
+    // Only allow same-site redirects (prevents open-redirect attacks).
+    if (url.origin === window.location.origin) return url.pathname + url.search;
+  } catch {}
+  return "/dashboard";
 }
 
 export default function LoginPage() {
@@ -40,11 +44,18 @@ export default function LoginPage() {
     if (newErrors.email || newErrors.password) return;
 
     setLoading(true);
-    const result = await login(email, password);
+    try {
+      const result = await login(email, password);
+      if (result.ok) {
+        router.replace(callbackPath());
+        router.refresh();
+        return;
+      }
+      setFormError(result.error);
+    } catch {
+      setFormError("Something went wrong. Please try again.");
+    }
     setLoading(false);
-
-    if (result.ok) router.push("/dashboard");
-    else setFormError(result.error);
   }
 
   return (
