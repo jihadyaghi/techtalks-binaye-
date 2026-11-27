@@ -27,7 +27,42 @@ All tasks are managed through Jira.
 | ESLint | Code quality |
 | MySQL | Relational database |
 | npm | Package management |
-Additional backend and authentication libraries will be documented once finalized by the team.
+| Auth.js (NextAuth v5) | Authentication (email + password) |
+| mysql2 | MySQL driver |
+| bcryptjs | Password hashing |
+| Zod | Input validation |
+
+## Authentication
+
+Email/password sign-in built on **Auth.js (NextAuth v5)** with sessions stored in MySQL.
+
+### Setup
+1. Run `database/migrations/001_initial_auth_schema.sql` and `database/seeds/001_default_roles.sql` on your MySQL database.
+2. Copy `.env.example` to `.env.local` and fill in the database settings.
+3. Generate `AUTH_SECRET` with `npx auth secret` (or `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`) and put it in `.env.local`. Never commit it.
+4. `npm install`, then `npm run dev`. Create an account at `/signup`.
+
+### How it works
+- **Login** (`login()` in `src/app/actions/auth.ts`): checks the email and bcrypt password hash in `users`. Wrong email and wrong password get the same error. Inactive users (`is_active = 0`) can't log in. After 5 failed attempts an email is locked for 15 minutes.
+- **Sessions**: each login creates a row in `auth_sessions` (stored as a SHA-256 hash of a random token, valid 7 days). The browser holds only an encrypted, httpOnly cookie. Every server request checks the row still exists, hasn't expired and the user is still active.
+- **Logout** (`logout()`): deletes the `auth_sessions` row and clears the cookie, so an old cookie can't be reused.
+- **Route protection**: `src/proxy.ts` blocks every route except `/`, `/login`, `/signup` and `/api/auth/*` for signed-out users (pages redirect to `/login`, API routes return 401).
+
+### Protecting your own pages and APIs
+The proxy is only a quick cookie check. Always check the user in server code before reading private data:
+
+```ts
+import { requireUser, getCurrentUser } from "@/lib/dal";
+
+// Server Component or Server Action: redirects to /login if signed out
+const user = await requireUser(); // { id, name, email, isPlatformAdmin }
+
+// Route Handler: return 401 yourself
+const user = await getCurrentUser();
+if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+```
+
+See `src/app/api/me/route.ts` for an example.
 
 ## 3. Getting Started
 ### Step 1: Clone the Repository
@@ -150,4 +185,4 @@ Now you can create a new branch for your next assigned task.
 
 ---
 
-**TechTalks Internship — Binaye Project**
+**TechTalks Internship — Binaye Project**
