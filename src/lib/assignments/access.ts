@@ -13,8 +13,25 @@ export type CurrentUser = { id: string; name: string; isPlatformAdmin: boolean }
  */
 export async function getCurrentUser(): Promise<CurrentUser> {
   const user = await getSessionUser();
-  if (!user) throw new ApiError(401, "Please log in.");
-  return { id: user.id, name: user.name ?? "", isPlatformAdmin: Boolean(user.isPlatformAdmin) };
+  if (!user) {
+    throw new ApiError(401, "Please log in.");
+  }
+  const [accounts] = await pool.execute<RowDataPacket[]>(
+    `SELECT is_active, is_platform_admin
+     FROM users
+     WHERE id = ?
+     LIMIT 1`,
+    [user.id]
+  );
+  const account = accounts[0];
+  if (!account || Number(account.is_active) !== 1) {
+    throw new ApiError(403, "Your account is inactive.");
+  }
+  return {
+    id: user.id,
+    name: user.name ?? "",
+    isPlatformAdmin: Number(account.is_platform_admin) === 1,
+  };
 }
 
 export type ApartmentAccess = {
@@ -33,12 +50,20 @@ export type ApartmentAccess = {
  */
 export async function getApartmentAccess(user: CurrentUser, apartmentId: string): Promise<ApartmentAccess> {
   const [apartments] = await pool.query<RowDataPacket[]>(
-    `SELECT a.id, a.building_id, a.unit_number
-       FROM apartments a
-       JOIN buildings b ON b.id = a.building_id
-      WHERE a.id = ? AND b.is_active = 1
-      LIMIT 1`,
-    [apartmentId],
+  `SELECT
+      a.id,
+      a.building_id,
+      a.apartment_number
+   FROM apartments a
+   INNER JOIN buildings b
+     ON b.id = a.building_id
+   INNER JOIN building_requests br
+     ON br.approved_building_id = b.id
+   WHERE a.id = ?
+     AND b.is_active = 1
+     AND br.status = 'APPROVED'
+   LIMIT 1`,
+  [apartmentId]
   );
   if (apartments.length === 0) throw new ApiError(404, "Apartment not found.");
   const apt = apartments[0];
@@ -67,7 +92,7 @@ export async function getApartmentAccess(user: CurrentUser, apartmentId: string)
   return {
     apartmentId: String(apt.id),
     buildingId: String(apt.building_id),
-    unitLabel: String(apt.unit_number),
+    unitLabel: String(apt.apartment_number),
     canView,
     canManage,
   };

@@ -44,7 +44,7 @@ export function validateNewAssignment(body: unknown): ValidationResult<NewAssign
   const b = (body ?? {}) as Record<string, unknown>;
 
   const userId = typeof b.userId === "number" ? String(b.userId) : b.userId;
-  if (typeof userId !== "string" || !/^\d+$/.test(userId)) errors.userId = "Choose a person.";
+  if (typeof userId !== "string" || !isPositiveId(userId)) errors.userId = "Choose a person.";
 
   if (!ASSIGNMENT_TYPES.includes(b.type as AssignmentType)) errors.type = "Type must be OWNER or TENANT.";
 
@@ -86,5 +86,8 @@ export function validateEndAssignment(body: unknown): ValidationResult<{ endDate
 }
 
 export function isPositiveId(value: string): boolean {
-  return /^[1-9]\d*$/.test(value);
+  return (
+    /^[1-9][0-9]{0,19}$/.test(value) &&
+    BigInt(value) <= BigInt("18446744073709551615")
+  );
 }
