@@ -8,10 +8,13 @@ import {createDefaultExpenseCategories,DEFAULT_EXPENSE_CATEGORIES} from "./categ
 import { detectPotentialDuplicates } from "./duplicates";
 import { BuildingServiceError } from "./errors";
 import type { BuildingRequest } from "./types";
+import {createDuplicateReviewToken} from "./duplicate-review";
+import { BUILDING_WORKFLOW_LOCK } from "./locks";
 
 interface ApprovalOptions {
   confirm_duplicates: boolean;
   duplicate_review_reason?: string;
+  duplicate_review_token: string;
 }
 
 interface ApprovalResult {
@@ -19,7 +22,6 @@ interface ApprovalResult {
   buildingId: string;
   membershipId: string;
 }
-const APPROVAL_LOCK = "binaye.building_approval";
 export async function approveBuildingRequest(requestId: string,adminId: string,options: ApprovalOptions): Promise<ApprovalResult> {
   try {
     return await withTransaction(
@@ -66,7 +68,11 @@ export async function approveBuildingRequest(requestId: string,adminId: string,o
             409
           );
         }
-        const duplicates = await detectPotentialDuplicates(request, requestId, connection);
+        const duplicates = await detectPotentialDuplicates(request,requestId,connection);
+        const currentReviewToken = createDuplicateReviewToken(requestId,duplicates);
+        if (options.duplicate_review_token !== currentReviewToken) {
+          throw new BuildingServiceError("DUPLICATE_REVIEW_CHANGED", "Potential duplicate information has changed. Refresh the request and review the latest results before approving.", 409);
+        }
         if (duplicates.hasPotentialDuplicates && (!options.confirm_duplicates || !options.duplicate_review_reason?.trim())) {
           throw new BuildingServiceError("POTENTIAL_DUPLICATE", "Potential duplicates must be reviewed before approval", 409);
         }
@@ -126,6 +132,7 @@ export async function approveBuildingRequest(requestId: string,adminId: string,o
             hasPotentialDuplicates: duplicates.hasPotentialDuplicates,
             duplicates_confirmed: duplicates.hasPotentialDuplicates && options.confirm_duplicates,
             duplicate_review_reason: options.duplicate_review_reason ?? null,
+            duplicate_review_token: currentReviewToken,
             existing_building_ids: duplicates.existingBuildings.map((building) => building.id),
             pending_request_ids: duplicates.pendingRequests.map((request) => request.id),
           },
@@ -141,16 +148,13 @@ export async function approveBuildingRequest(requestId: string,adminId: string,o
         };
       },
       {
-        lock: {
-          name: APPROVAL_LOCK,
-          timeoutSeconds: 10,
-        },
+        lock: BUILDING_WORKFLOW_LOCK
       }
     );
   } 
   catch (error) {
     if (error instanceof NamedLockTimeoutError) {
-      throw new BuildingServiceError("APPROVAL_BUSY", "Another approval is in progress. Please retry.", 409);
+      throw new BuildingServiceError("APPROVAL_BUSY", "Another building workflow operation is in progress. Please retry.", 409);
     }
     throw error;
   }

@@ -62,6 +62,7 @@ export interface AdminBuildingRequestDetails {
     hasPotentialDuplicates: boolean;
     existingBuildings: DuplicateCandidate[];
     pendingRequests: DuplicateCandidate[];
+    duplicateReviewToken: string;
   };
 }
 export interface BuildingRole {

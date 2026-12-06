@@ -8,11 +8,23 @@ import { BuildingServiceError } from "./errors";
 import {getBuildingRequestForUpdate,hasResubmittedRequest} from "./repository";
 import { getMyBuildings } from "./repository";
 import type { MyBuilding } from "./types";
-import { withTransaction } from "@/lib/database/transaction";
+import {withTransaction,NamedLockTimeoutError} from "@/lib/database/transaction";
+import { BUILDING_WORKFLOW_LOCK } from "./locks";
 
+async function withBuildingWorkflowTransaction<T>(operation: (connection: PoolConnection) => Promise<T>): Promise<T> {
+  try {
+    return await withTransaction(operation, {lock: BUILDING_WORKFLOW_LOCK,});
+  } 
+  catch (error) {
+    if (error instanceof NamedLockTimeoutError) {
+      throw new BuildingServiceError("APPROVAL_BUSY", "Another building workflow operation is in progress. Please retry.", 409);
+    }
+    throw error;
+  }
+}
 export async function submitBuildingRequest(userId: string, input: CreateBuildingRequestInput): Promise<BuildingRequest> {
-  return withTransaction(async (connection) => {
-    const [users] = await connection.execute<(RowDataPacket & { is_active: number })[]>(
+  return withBuildingWorkflowTransaction(async (connection) => {
+      const [users] = await connection.execute<(RowDataPacket & { is_active: number })[]>(
       `SELECT is_active
        FROM users
        WHERE id = ?
@@ -73,7 +85,7 @@ async function getBuildingRequestForResponse(
   return rows[0] ?? null;
 }
 export async function resubmitBuildingRequest(userId: string, previousRequestId: string, input: CreateBuildingRequestInput): Promise<BuildingRequest> {
-  return withTransaction(async (connection) => {
+  return withBuildingWorkflowTransaction(async (connection) => {
     const [users] = await connection.execute<(RowDataPacket & { is_active: number })[]>(
       `SELECT is_active
        FROM users

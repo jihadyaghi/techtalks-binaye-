@@ -77,12 +77,16 @@ export const approveBuildingRequestSchema = z
       .min(1)
       .max(2000)
       .optional(),
+    duplicate_review_token: z
+      .string()
+      .regex(
+        /^[a-f0-9]{64}$/,
+        "Invalid duplicate review token"
+      ),
   })
   .strict()
   .refine(
-    (data) =>
-      !data.confirm_duplicates ||
-      !!data.duplicate_review_reason,
+    (data) => !data.confirm_duplicates || !!data.duplicate_review_reason,
     {
       message: "Duplicate review reason is required",
       path: ["duplicate_review_reason"],

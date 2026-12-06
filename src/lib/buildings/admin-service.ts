@@ -7,7 +7,10 @@ import { BuildingServiceError } from "./errors";
 import {getBuildingRequestForUpdate,rejectBuildingRequest,} from "./repository";
 import type { RowDataPacket } from "mysql2/promise";
 import type { BuildingRequest } from "./types";
-import { withTransaction } from "@/lib/database/transaction";
+import {withTransaction, NamedLockTimeoutError} from "@/lib/database/transaction";
+
+import { BUILDING_WORKFLOW_LOCK } from "./locks";
+import {createDuplicateReviewToken} from "./duplicate-review";
 
 export async function listAllBuildingRequests(status: BuildingRequestFilter = "ALL"): Promise<AdminBuildingRequest[]> {
   return getAllBuildingRequests(status);
@@ -17,18 +20,19 @@ export async function getAdminBuildingRequestDetails(requestId: string): Promise
   if (!request) {
     return null;
   }
-  const duplicates = await detectPotentialDuplicates(
-    request,
-    request.id
-  );
-
+  const duplicates = await detectPotentialDuplicates(request, request.id);
+  const duplicateReviewToken = createDuplicateReviewToken(request.id, duplicates);
   return {
     request,
-    duplicates,
+    duplicates: {
+      ...duplicates,
+      duplicateReviewToken,
+    },
   };
 }
 export async function rejectBuildingRequestByAdmin(requestId: string, adminId: string, rejectionReason: string): Promise<BuildingRequest> {
-  return withTransaction(async (connection) => {
+  try{
+    return withTransaction(async (connection) => {
     const [admins] = await connection.execute<(RowDataPacket & {is_active: number; is_platform_admin: number;})[]>(
       `SELECT is_active, is_platform_admin
        FROM users
@@ -66,6 +70,16 @@ export async function rejectBuildingRequestByAdmin(requestId: string, adminId: s
     if (!updatedRequest) {
       throw new Error("Failed to retrieve rejected request");
     }
-    return updatedRequest;
-  });
+      return updatedRequest;
+    }, {
+      lock: BUILDING_WORKFLOW_LOCK,
+    });
+  } 
+  catch (error) {
+    if (error instanceof NamedLockTimeoutError) {
+      throw new BuildingServiceError("APPROVAL_BUSY", "Another building workflow operation is in progress. Please retry.", 409);
+    }
+    throw error;
+  }
+ 
 }
