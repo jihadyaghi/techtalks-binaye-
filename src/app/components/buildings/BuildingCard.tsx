@@ -1,6 +1,7 @@
 
 import type { MyBuilding } from "@/types/buildings";
 import BuildingIcon from "./BuildingIcon";
+import Link from "next/link";
 
 interface BuildingCardProps {
   building: MyBuilding;
@@ -108,6 +109,12 @@ export default function BuildingCard({building}: BuildingCardProps) {
           })}
         </p>
       </div>
+      <Link
+  href={`/buildings/${building.id}`}
+  className="mt-5 inline-flex w-full items-center justify-center rounded-lg bg-[#1a6b57] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#155947]"
+>
+  Open Building
+</Link>
     </article>
   );
 }

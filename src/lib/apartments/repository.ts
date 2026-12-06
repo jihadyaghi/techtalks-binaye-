@@ -26,11 +26,12 @@ export async function getBuildingApartments(connection: PoolConnection,buildingI
   const [rows] = await connection.execute<ApartmentRow[]>(
       `SELECT
           id,
-          building_id,
-          apartment_number,
-          floor_number,
-          created_at,
-          updated_at
+    building_id,
+    apartment_number,
+    floor_number,
+    status,
+    created_at,
+    updated_at
        FROM apartments
        WHERE building_id = ?
        ORDER BY floor_number ASC,
@@ -44,11 +45,12 @@ export async function getApartmentById(connection: PoolConnection,buildingId: st
   const [rows] = await connection.execute<ApartmentRow[]>(
       `SELECT
           id,
-          building_id,
-          apartment_number,
-          floor_number,
-          created_at,
-          updated_at
+    building_id,
+    apartment_number,
+    floor_number,
+    status,
+    created_at,
+    updated_at
        FROM apartments
        WHERE id = ?
          AND building_id = ?
@@ -61,11 +63,12 @@ export async function getApartmentForUpdate(connection: PoolConnection,buildingI
   const [rows] = await connection.execute<ApartmentRow[]>(
       `SELECT
           id,
-          building_id,
-          apartment_number,
-          floor_number,
-          created_at,
-          updated_at
+    building_id,
+    apartment_number,
+    floor_number,
+    status,
+    created_at,
+    updated_at
        FROM apartments
        WHERE id = ?
          AND building_id = ?
