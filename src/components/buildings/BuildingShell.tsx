@@ -28,8 +28,8 @@ export function navItemsFor(
 ): NavItem[] {
   const items: NavItem[] = [
     {
-      href: "/dashboard",
-      label: "Overview",
+      href: "/dashboard/buildings",
+      label: "My Buildings",
       icon: "overview",
     },
   ];
