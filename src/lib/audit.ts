@@ -1,7 +1,15 @@
 import "server-only";
 import type { PoolConnection } from "mysql2/promise";
 
-export type AuditAction = | "BUILDING_REQUEST_CREATED" | "BUILDING_REQUEST_RESUBMITTED" | "BUILDING_REQUEST_APPROVED" | "BUILDING_REQUEST_REJECTED" | "BUILDING_CREATED" | "BUILDING_ADMIN_ASSIGNED" | "DEFAULT_CATEGORIES_CREATED";
+export type AuditAction = | "BUILDING_REQUEST_CREATED"
+  | "BUILDING_REQUEST_RESUBMITTED"
+  | "BUILDING_REQUEST_APPROVED"
+  | "BUILDING_REQUEST_REJECTED"
+  | "BUILDING_CREATED"
+  | "BUILDING_ADMIN_ASSIGNED"
+  | "DEFAULT_CATEGORIES_CREATED"
+  | "APARTMENT_CREATED"
+  | "APARTMENT_UPDATED";
 export interface CreateAuditLogInput {
   actorUserId: string;
   buildingId?: string | null;
