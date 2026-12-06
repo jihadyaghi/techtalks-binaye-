@@ -40,7 +40,7 @@ export default function SignupPage() {
     try {
       const result = await signup(name, email, password);
       if (result.ok) {
-        router.replace("/dashboard");
+        router.replace("/onboarding");
         router.refresh();
         return;
       }
@@ -52,7 +52,7 @@ export default function SignupPage() {
   }
 
   return (
-    <AuthLayout title="Make yourself at home." subtitle="Create an account to join your building.">
+    <AuthLayout title="Make yourself at home." subtitle="Create an account to register or join your building.">
       <GoogleButton disabled={loading} onClick={() => setFormError("Google sign-in isn't available yet.")} />
 
       <form onSubmit={handleSubmit} noValidate>

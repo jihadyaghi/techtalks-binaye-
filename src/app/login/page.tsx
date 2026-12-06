@@ -16,16 +16,30 @@ import {
 import { login } from "../actions/auth";
 
 // Where to go after login: the private page the user was sent away from, if any.
+
 function callbackPath() {
+  const fallback = "/onboarding";
   const target = new URLSearchParams(window.location.search).get("callbackUrl");
-  if (!target) return "/dashboard";
+  if (!target) {
+    return fallback;
+  }
   try {
     const url = new URL(target, window.location.origin);
-    // Only allow same-site redirects (prevents open-redirect attacks).
-    if (url.origin === window.location.origin) return url.pathname + url.search;
-  } catch {}
-  return "/dashboard";
+    const isSafeRedirect =
+      url.origin === window.location.origin &&
+      url.pathname.startsWith("/") &&
+      !url.pathname.startsWith("//") &&
+      !url.pathname.startsWith("/api/") &&
+      url.pathname !== "/login" &&
+      url.pathname !== "/signup";
+    if (isSafeRedirect) {
+      return url.pathname + url.search;
+    }
+  } catch {
+  }
+  return fallback;
 }
+
 
 export default function LoginPage() {
   const router = useRouter();

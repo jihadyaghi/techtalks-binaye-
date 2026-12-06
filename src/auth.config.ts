@@ -10,7 +10,7 @@ import type { NextAuthConfig } from "next-auth";
 
 /**
  * Pages anyone can open without being signed in. Everything else is private.
- * Signed-in users are sent from /login and /signup to the dashboard by those
+ * Signed-in users are sent from /login and /signup to onboarding by those
  * pages' layout.tsx, which checks the session in MySQL. Doing it here would
  * loop on a revoked session, because the cookie alone still looks valid.
  */
