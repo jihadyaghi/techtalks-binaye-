@@ -8,6 +8,7 @@ import { ShareError } from "./errors";
 import { getBuildingRole, type BuildingRole } from "./permissions";
 import { validateShareItems } from "./validation";
 import type { ApartmentForShares, ShareVersion } from "./types";
+import { createAuditLog } from "@/lib/audit";
 
 const SHARE_DECIMAL_PLACES = 4;
 const ADMIN_AND_TREASURER = ["BUILDING_ADMIN", "TREASURER"] as const;
@@ -61,7 +62,16 @@ function monthStart(month: unknown, allowPast = false): string {
 }
 
 function requireId(value: string, label: string): void {
-  if (!/^[1-9]\d*$/.test(value)) throw new ShareError(400, `${label} is invalid.`, "INVALID_ID");
+  if (
+    !/^[1-9][0-9]{0,19}$/.test(value) ||
+    BigInt(value) > BigInt("18446744073709551615")
+  ) {
+    throw new ShareError(
+      400,
+      `${label} is invalid.`,
+      "INVALID_ID"
+    );
+  }
 }
 
 /**
@@ -81,13 +91,32 @@ async function checkRole(connection: PoolConnection, userId: string, buildingId:
 }
 
 /** Serializes share changes per building (section 13). */
-async function lockBuilding(connection: PoolConnection, buildingId: string): Promise<void> {
-  const [rows] = await connection.execute<(RowDataPacket & { id: string })[]>(
-    "SELECT id FROM buildings WHERE id = ? AND is_active = 1 FOR UPDATE", [buildingId],
+async function lockBuilding(
+  connection: PoolConnection,
+  buildingId: string
+): Promise<void> {
+  const [rows] = await connection.execute<
+    (RowDataPacket & { id: string })[]
+  >(
+    `SELECT b.id
+     FROM buildings b
+     JOIN building_requests br
+       ON br.approved_building_id = b.id
+     WHERE b.id = ?
+       AND b.is_active = 1
+       AND br.status = 'APPROVED'
+     FOR UPDATE`,
+    [buildingId]
   );
-  if (!rows[0]) throw new ShareError(404, "Building not found.", "BUILDING_NOT_FOUND");
-}
 
+  if (!rows[0]) {
+    throw new ShareError(
+      404,
+      "Active approved building not found.",
+      "BUILDING_NOT_FOUND"
+    );
+  }
+}
 async function lockDraft(connection: PoolConnection, buildingId: string, versionId: string): Promise<VersionRow> {
   const [rows] = await connection.execute<VersionRow[]>(
     `SELECT ${VERSION_COLUMNS} FROM share_versions WHERE id = ? AND building_id = ? FOR UPDATE`,
@@ -100,19 +129,27 @@ async function lockDraft(connection: PoolConnection, buildingId: string, version
 }
 
 /** Apartments of this building, plus any referenced apartments from elsewhere (so validation can reject them). */
-async function apartmentRowsForItems(connection: PoolConnection, buildingId: string, apartmentIds: readonly string[]): Promise<ApartmentRow[]> {
-  const [local] = await connection.execute<ApartmentRow[]>(
-    "SELECT id, building_id, apartment_number, status FROM apartments WHERE building_id = ?",
-    [buildingId],
+async function apartmentRowsForItems(
+  connection: PoolConnection,
+  buildingId: string,
+  _apartmentIds: readonly string[]
+): Promise<ApartmentRow[]> {
+  const [rows] = await connection.execute<
+    ApartmentRow[]
+  >(
+    `SELECT
+        id,
+        building_id,
+        apartment_number,
+        status
+     FROM apartments
+     WHERE building_id = ?
+     ORDER BY id
+     FOR UPDATE`,
+    [buildingId]
   );
-  const uniqueIds = [...new Set(apartmentIds)];
-  if (!uniqueIds.length) return local;
-  const placeholders = uniqueIds.map(() => "?").join(",");
-  const [referenced] = await connection.execute<ApartmentRow[]>(
-    `SELECT id, building_id, apartment_number, status FROM apartments WHERE id IN (${placeholders})`, uniqueIds,
-  );
-  const byId = new Map([...local, ...referenced].map(row => [String(row.id), row]));
-  return [...byId.values()];
+
+  return rows;
 }
 
 function validateItems(buildingId: string, apartmentRows: readonly ApartmentRow[], items: readonly { apartmentId: string; percentage: string }[], approval: boolean) {
@@ -160,7 +197,14 @@ async function readVersionDetail(connection: PoolConnection, version: VersionRow
        FROM share_version_items i JOIN apartments a ON a.id = i.apartment_id
       WHERE i.share_version_id = ? ORDER BY a.apartment_number`, [version.id],
   );
-  const exactTotal = items.reduce((sum, item) => sum + (parsePercentage(item.share_percentage, SHARE_DECIMAL_PLACES) ?? 0n), 0n);
+  const exactTotal = items.reduce<bigint>(
+    (sum, item) => sum +
+    (parsePercentage(
+      item.share_percentage,
+      SHARE_DECIMAL_PLACES
+    ) ?? BigInt(0)),
+  BigInt(0)
+);
   return {
     ...mapVersion(version),
     items: items.map(item => ({
@@ -227,11 +271,30 @@ export async function createDraft(buildingId: string, userId: string, effectiveM
       "SELECT COALESCE(MAX(version_number), 0) + 1 AS next_number FROM share_versions WHERE building_id = ?", [buildingId],
     );
     const versionNumber = Number(numbers[0].next_number);
-    const [insert] = await connection.execute<ResultSetHeader>(
-      "INSERT INTO share_versions (building_id, version_number, status, effective_from, created_by) VALUES (?, ?, 'DRAFT', ?, ?)",
-      [buildingId, versionNumber, effectiveFrom, userId],
-    );
-    return { id: String(insert.insertId), buildingId, versionNumber, status: "DRAFT" as const, effectiveFrom };
+    await connection.execute<ResultSetHeader>(
+  `INSERT INTO share_versions (
+      building_id,
+      version_number,
+      status,
+      effective_from,
+      created_by
+   ) VALUES (?, ?, 'DRAFT', ?, ?)`,
+  [buildingId, versionNumber, effectiveFrom, userId]
+);
+
+const [rows] = await connection.query<
+  (RowDataPacket & { id: string })[]
+>(
+  "SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id"
+);
+
+return {
+  id: rows[0].id,
+  buildingId,
+  versionNumber,
+  status: "DRAFT" as const,
+  effectiveFrom,
+};
   });
 }
 
@@ -260,9 +323,11 @@ export async function saveDraftItems(buildingId: string, versionId: string, user
   const items = rawItems.map((raw, index) => {
     if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new ShareError(400, `Item ${index + 1} is invalid.`, "INVALID_ITEMS");
     const item = raw as Record<string, unknown>;
-    if (typeof item.apartmentId !== "string" || !/^[1-9]\d*$/.test(item.apartmentId) || typeof item.percentage !== "string") {
+    if (typeof item.apartmentId !== "string" || typeof item.percentage !== "string") {
       throw new ShareError(400, `Item ${index + 1} needs an apartment ID and percentage string.`, "INVALID_ITEMS");
     }
+
+requireId(item.apartmentId, "Apartment ID");
     return { apartmentId: item.apartmentId, percentage: item.percentage.trim() };
   });
 
@@ -285,41 +350,121 @@ export async function saveDraftItems(buildingId: string, versionId: string, user
 }
 
 /** Approval workflow (sections 8.4 and 13): one transaction, building + draft locked, everything rechecked. */
-export async function approveVersion(buildingId: string, versionId: string, userId: string) {
+export async function approveVersion(
+  buildingId: string,
+  versionId: string,
+  userId: string
+) {
   requireId(buildingId, "Building ID");
   requireId(versionId, "Version ID");
-  return inTransaction(async connection => {
+
+  return inTransaction(async (connection) => {
     await checkRole(connection, userId, buildingId, true);
     await lockBuilding(connection, buildingId);
-    const version = await lockDraft(connection, buildingId, versionId);
+
+    const version = await lockDraft(
+      connection,
+      buildingId,
+      versionId
+    );
+
     const effectiveFrom = formatDate(version.effective_from)!;
     const month = effectiveFrom.slice(0, 7);
+
     if (month < currentMonth()) {
       throw new ShareError(
         400,
         `This draft starts in ${month}, which has already passed. Change the effective month to ${currentMonth()} or later, save, then approve.`,
-        "RETROACTIVE_MONTH",
+        "RETROACTIVE_MONTH"
       );
     }
-    const [items] = await connection.execute<(RowDataPacket & { apartment_id: string; share_percentage: string })[]>(
-      "SELECT apartment_id, CAST(share_percentage AS CHAR) AS share_percentage FROM share_version_items WHERE share_version_id = ? ORDER BY apartment_id FOR UPDATE", [versionId],
+
+    const [items] = await connection.execute<
+      (RowDataPacket & {
+        apartment_id: string;
+        share_percentage: string;
+      })[]
+    >(
+      `SELECT apartment_id,
+              CAST(share_percentage AS CHAR) AS share_percentage
+       FROM share_version_items
+       WHERE share_version_id = ?
+       ORDER BY apartment_id
+       FOR UPDATE`,
+      [versionId]
     );
-    const itemInput = items.map(item => ({ apartmentId: String(item.apartment_id), percentage: item.share_percentage }));
-    const apartmentRows = await apartmentRowsForItems(connection, buildingId, itemInput.map(item => item.apartmentId));
-    const validation = validateItems(buildingId, apartmentRows, itemInput, true);
-    const [conflicts] = await connection.execute<(RowDataPacket & { id: string })[]>(
-      "SELECT id FROM share_versions WHERE building_id = ? AND status = 'APPROVED' AND effective_from = ? LIMIT 1 FOR UPDATE", [buildingId, effectiveFrom],
+
+    const itemInput = items.map((item) => ({
+      apartmentId: String(item.apartment_id),
+      percentage: item.share_percentage,
+    }));
+
+    const apartmentRows = await apartmentRowsForItems(
+      connection,
+      buildingId,
+      itemInput.map((item) => item.apartmentId)
     );
-    if (conflicts[0]) throw new ShareError(409, "An approved version already exists for that billing month.", "EFFECTIVE_MONTH_CONFLICT");
+
+    const validation = validateItems(
+      buildingId,
+      apartmentRows,
+      itemInput,
+      true
+    );
+
+    const [conflicts] = await connection.execute<
+      (RowDataPacket & { id: string })[]
+    >(
+      `SELECT id
+       FROM share_versions
+       WHERE building_id = ?
+         AND status = 'APPROVED'
+         AND effective_from = ?
+       LIMIT 1
+       FOR UPDATE`,
+      [buildingId, effectiveFrom]
+    );
+
+    if (conflicts[0]) {
+      throw new ShareError(
+        409,
+        "An approved version already exists for that billing month.",
+        "EFFECTIVE_MONTH_CONFLICT"
+      );
+    }
+
     await connection.execute(
-      "UPDATE share_versions SET status = 'APPROVED', approved_by = ?, approved_at = CURRENT_TIMESTAMP(3) WHERE id = ? AND building_id = ? AND status = 'DRAFT'",
-      [userId, versionId, buildingId],
+      `UPDATE share_versions
+       SET status = 'APPROVED',
+           approved_by = ?,
+           approved_at = CURRENT_TIMESTAMP(3)
+       WHERE id = ?
+         AND building_id = ?
+         AND status = 'DRAFT'`,
+      [userId, versionId, buildingId]
     );
-    await connection.execute(
-      "INSERT INTO audit_log (building_id, actor_user_id, action, entity_type, entity_id, details) VALUES (?, ?, 'SHARE_VERSION_APPROVED', 'share_version', ?, ?)",
-      [buildingId, userId, versionId, JSON.stringify({ versionNumber: Number(version.version_number), effectiveFrom, totalPercentage: validation.total, itemCount: itemInput.length })],
-    );
-    return { versionId, status: "APPROVED" as const, effectiveFrom, totalPercentage: validation.total };
+
+    // Use the project's unified audit logging system.
+    await createAuditLog(connection, {
+      actorUserId: userId,
+      buildingId,
+      action: "SHARE_VERSION_APPROVED",
+      entityType: "SHARE_VERSION",
+      entityId: versionId,
+      metadata: {
+        versionNumber: Number(version.version_number),
+        effectiveFrom,
+        totalPercentage: validation.total,
+        itemCount: itemInput.length,
+      },
+    });
+
+    return {
+      versionId,
+      status: "APPROVED" as const,
+      effectiveFrom,
+      totalPercentage: validation.total,
+    };
   });
 }
 

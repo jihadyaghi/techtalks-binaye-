@@ -18,6 +18,21 @@
 --   * effective_from is always the first day of a month
 --   * a building can't have two APPROVED versions for the same month
 
+-- ============================================
+-- Extend apartment schema for share management
+-- ============================================
+
+ALTER TABLE apartments
+    ADD COLUMN status ENUM(
+        'ACTIVE',
+        'INACTIVE',
+        'ARCHIVED'
+    ) NOT NULL DEFAULT 'ACTIVE',
+
+    ADD UNIQUE KEY uq_apartment_building (
+        id,
+        building_id
+    );
 CREATE TABLE IF NOT EXISTS `share_versions` (
   `id`                      bigint unsigned NOT NULL AUTO_INCREMENT,
   `building_id`             bigint unsigned NOT NULL,
@@ -60,21 +75,4 @@ CREATE TABLE IF NOT EXISTS `share_version_items` (
   CONSTRAINT `chk_share_percentage` CHECK (`share_percentage` >= 0 AND `share_percentage` <= 100),
   CONSTRAINT `fk_share_item_version_building`   FOREIGN KEY (`share_version_id`, `building_id`) REFERENCES `share_versions` (`id`, `building_id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_share_item_apartment_building` FOREIGN KEY (`apartment_id`, `building_id`)     REFERENCES `apartments` (`id`, `building_id`)     ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
--- Shared audit trail. Other features can write to it too.
-CREATE TABLE IF NOT EXISTS `audit_log` (
-  `id`            bigint unsigned NOT NULL AUTO_INCREMENT,
-  `building_id`   bigint unsigned NOT NULL,
-  `actor_user_id` bigint unsigned NOT NULL,
-  `action`        varchar(80) NOT NULL,
-  `entity_type`   varchar(80) NOT NULL,
-  `entity_id`     bigint unsigned NOT NULL,
-  `details`       json NOT NULL,
-  `created_at`    datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  KEY `ix_audit_entity` (`building_id`, `entity_type`, `entity_id`, `created_at`),
-  KEY `fk_audit_actor` (`actor_user_id`),
-  CONSTRAINT `fk_audit_building` FOREIGN KEY (`building_id`)   REFERENCES `buildings` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_audit_actor`    FOREIGN KEY (`actor_user_id`) REFERENCES `users` (`id`)     ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
