@@ -1,8 +1,12 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/dal";
 
-// A user who is already signed in (valid session in MySQL) goes to the dashboard.
-export default async function GuestLayout({ children }: LayoutProps<"/signup">) {
-  if (await getCurrentUser()) redirect("/dashboard");
+// A signed-in user is redirected to the building workspace.
+export default async function GuestLayout({
+  children,
+}: LayoutProps<"/signup">) {
+  if (await getCurrentUser()) {
+    redirect("/onboarding");
+  }
   return children;
 }
