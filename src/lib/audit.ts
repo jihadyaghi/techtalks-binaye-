@@ -1,7 +1,8 @@
 import "server-only";
 import type { PoolConnection } from "mysql2/promise";
 
-export type AuditAction = | "BUILDING_REQUEST_CREATED"
+export type AuditAction =
+  | "BUILDING_REQUEST_CREATED"
   | "BUILDING_REQUEST_RESUBMITTED"
   | "BUILDING_REQUEST_APPROVED"
   | "BUILDING_REQUEST_REJECTED"
@@ -11,12 +12,16 @@ export type AuditAction = | "BUILDING_REQUEST_CREATED"
   | "APARTMENT_CREATED"
   | "APARTMENT_UPDATED"
   | "SHARE_VERSION_APPROVED"
+  | "DUES_DRAFT_CREATED"
+  | "DUES_ISSUED"
+  | "DUES_REJECTED"
   | "PAYMENT_RECORDED"
   | "PAYMENT_APPROVED"
   | "PAYMENT_REJECTED"
   | "PAYMENT_REVERSAL_REQUESTED"
   | "PAYMENT_REVERSAL_APPROVED"
   | "PAYMENT_REVERSAL_REJECTED";
+
 export interface CreateAuditLogInput {
   actorUserId: string;
   buildingId?: string | null;
@@ -25,6 +30,7 @@ export interface CreateAuditLogInput {
   entityId: string;
   metadata?: Record<string, unknown> | null;
 }
+
 export async function createAuditLog(
   connection: PoolConnection,
   input: CreateAuditLogInput
