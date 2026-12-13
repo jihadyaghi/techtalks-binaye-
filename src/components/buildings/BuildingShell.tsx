@@ -51,10 +51,17 @@ export function navItemsFor(
       label: "Apartment shares",
       icon: "shares",
     });
+
     items.push({
       href: `/buildings/${buildingId}/dues`,
       label: "Monthly dues",
       icon: "dues",
+    });
+
+    items.push({
+      href: `/buildings/${buildingId}/payments`,
+      label: "Payments",
+      icon: "payments",
     });
   }
 

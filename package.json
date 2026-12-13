@@ -7,6 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "db:setup": "node scripts/db-setup.mjs",
+    "test:payments": "node --conditions=react-server --experimental-transform-types --no-warnings --import ./tests/support/register.mjs --test tests/payments/allocation.test.ts",
+    "test:payments:db": "node --conditions=react-server --experimental-transform-types --no-warnings --import ./tests/support/register.mjs --test --test-timeout=60000 tests/payments/payments.db.test.ts",
     "test:dues": "node --test tests/dues-allocation.test.ts"
   },
   "dependencies": {
