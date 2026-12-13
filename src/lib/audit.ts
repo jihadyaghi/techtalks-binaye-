@@ -10,7 +10,10 @@ export type AuditAction = | "BUILDING_REQUEST_CREATED"
   | "DEFAULT_CATEGORIES_CREATED"
   | "APARTMENT_CREATED"
   | "APARTMENT_UPDATED"
-  | "SHARE_VERSION_APPROVED";
+  | "SHARE_VERSION_APPROVED"
+  | "DUES_DRAFT_CREATED"
+  | "DUES_ISSUED"
+  | "DUES_REJECTED";
 export interface CreateAuditLogInput {
   actorUserId: string;
   buildingId?: string | null;
