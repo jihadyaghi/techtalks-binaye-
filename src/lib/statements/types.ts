@@ -1,0 +1,101 @@
+import type {MoneyCents,FinancialSettlementStatus,FinancialBuilding} from "@/lib/financial/types";
+
+export type StatementTransactionType =
+  | "DUE"
+  | "ADJUSTMENT"
+  | "PAYMENT"
+  | "REVERSAL";
+export type StatementPeriod = {
+  dateFrom: string;
+  dateToExclusive: string;
+  billingMonth?: string;
+};
+export type StatementApartment = {
+  id: string;
+  buildingId: string;
+  apartmentNumber: string;
+  floor: string | null;
+};
+export type StatementAccess = {
+  userId: string;
+  buildingId: string;
+  apartmentId: string;
+  accessType: "MANAGEMENT" | "RESIDENT";
+  authorizedFrom: string | null;
+  authorizedToExclusive: string | null;
+};
+export type StatementTransaction = {
+  id: string;
+  sourceId: string;
+  type: StatementTransactionType;
+  description: string;
+  postedAt: string;
+  transactionDate: string | null;
+  billingMonth: string | null;
+  signedAmountCents: MoneyCents;
+  relatedRecordId: string | null;
+};
+export type StatementEntry = {
+  id: string;
+  sourceId: string;
+  type: StatementTransactionType;
+  description: string;
+  postedAt: string;
+  transactionDate: string | null;
+  billingMonth: string | null;
+  debitCents: MoneyCents;
+  creditCents: MoneyCents;
+  signedAmountCents: MoneyCents;
+  runningBalanceCents: MoneyCents;
+  relatedRecordId: string | null;
+};
+export type StatementTotals = {
+  openingBalanceCents: MoneyCents;
+  issuedDuesCents: MoneyCents;
+  signedAdjustmentsCents: MoneyCents;
+  approvedPaymentsCents: MoneyCents;
+  approvedReversalsCents: MoneyCents;
+  netApprovedPaymentsCents: MoneyCents;
+  totalDebitsCents: MoneyCents;
+  totalCreditsCents: MoneyCents;
+  closingBalanceCents: MoneyCents;
+};
+export type StatementFinancialPosition = {
+  totalIssuedDuesCents: MoneyCents;
+  totalNetPaymentsCents: MoneyCents;
+  balanceCents: MoneyCents;
+  outstandingCents: MoneyCents;
+  availableCreditCents: MoneyCents;
+  settlementStatus: FinancialSettlementStatus;
+};
+export type StatementPagination = {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+};
+export type StatementFilters = {
+  dateFrom: string;
+  dateToExclusive: string;
+  billingMonth?: string;
+  page: number;
+  pageSize: number;
+};
+export type ApartmentStatementResult = {
+  building: FinancialBuilding;
+  apartment: StatementApartment;
+  period: StatementPeriod;
+  totals: StatementTotals;
+  currentPosition: StatementFinancialPosition;
+  entries: StatementEntry[];
+  pagination: StatementPagination;
+  generatedAt: string;
+};
+export type CalculateLedgerInput = {
+  openingBalanceCents: MoneyCents;
+  transactions: StatementTransaction[];
+};
+export type CalculateLedgerResult = {
+  entries: StatementEntry[];
+  totals: StatementTotals;
+};
