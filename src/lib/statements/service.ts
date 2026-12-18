@@ -25,7 +25,6 @@ import type {
   StatementAccess,
   StatementFilters,
   StatementPeriod,
-  StatementEntry,
   ApartmentStatementResult,
 } from "./types";
 import {

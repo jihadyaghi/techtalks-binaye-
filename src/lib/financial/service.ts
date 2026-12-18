@@ -16,7 +16,6 @@ import type {
   BuildingFinancialPosition,
   BuildingFinancialSummary,
   SettlementStatistics,
-  CollectionRate,
 } from "./types";
 import {getCollectionRate} from "./collection-repository";
 
