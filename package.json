@@ -13,7 +13,8 @@
     "test:dues": "node --test tests/dues-allocation.test.ts",
     "test:statements": "node --conditions=react-server --experimental-transform-types --no-warnings --import ./tests/support/register.mjs --test tests/statements/*.test.ts",
     "test:financial": "node --conditions=react-server --experimental-transform-types --no-warnings --import ./tests/support/register.mjs --test tests/financial/*.test.ts",
-    "test:shares": "node --conditions=react-server --experimental-transform-types --no-warnings --import ./tests/support/register.mjs --test tests/shares/*.test.ts"
+    "test:shares": "node --conditions=react-server --experimental-transform-types --no-warnings --import ./tests/support/register.mjs --test tests/shares/*.test.ts",
+    "test:financial:db": "node --conditions=react-server --experimental-transform-types --no-warnings --import ./tests/support/register.mjs --test --test-timeout=60000 tests/integration/financial.db.test.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
