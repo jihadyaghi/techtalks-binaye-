@@ -37,6 +37,8 @@ export default function ResidentDashboard({buildingId,buildingName}: Props) {
       setApartmentsLoading(true);
       setApartmentsError(null);
       setSummary(null);
+      setSummaryLoading(false);
+      setSummaryError(null);
       try {
         const result = await fetchResidentApartments(buildingId, controller.signal);
         if (controller.signal.aborted) {

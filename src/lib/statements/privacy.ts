@@ -4,15 +4,43 @@ import type {
   StatementEntry,
   StatementTransaction,
   StatementFinancialPosition,
+  ResidentStatementFinancialPosition,
 } from "./types";
+
+import type {
+  ResidentSettlementStatus,
+} from "@/lib/financial/types";
+
+export function getResidentSettlementStatus(
+  balanceCents: string
+): ResidentSettlementStatus {
+  const balance = BigInt(balanceCents);
+
+  if (balance > BigInt(0)) {
+    return "OUTSTANDING";
+  }
+
+  if (balance < BigInt(0)) {
+    return "CREDIT";
+  }
+
+  return "SETTLED";
+}
 
 export function protectResidentFinancialPosition(
   position: StatementFinancialPosition
-): StatementFinancialPosition {
+): ResidentStatementFinancialPosition {
   return {
     ...position,
+
     totalIssuedDuesCents: null,
+
     totalNetPaymentsCents: null,
+
+    settlementStatus:
+      getResidentSettlementStatus(
+        position.balanceCents
+      ),
   };
 }
 

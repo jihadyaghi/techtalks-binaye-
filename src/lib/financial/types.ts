@@ -4,6 +4,10 @@ import type {DuesBatchStatus} from "@/lib/dues/types";
 
 export type MoneyCents = string;
 export type FinancialSettlementStatus = | SettlementStatus | "NO_DUES";
+export type ResidentSettlementStatus =
+  | "OUTSTANDING"
+  | "SETTLED"
+  | "CREDIT";
 export type FinancialPeriod = {
   year: number;
   month: number;
@@ -138,6 +142,6 @@ export type ResidentFinancialSummary = {
   balanceCents: MoneyCents;
   outstandingCents: MoneyCents;
   creditCents: MoneyCents;
-  settlementStatus: FinancialSettlementStatus;
+  settlementStatus: ResidentSettlementStatus;
   statementHref: string;
 };

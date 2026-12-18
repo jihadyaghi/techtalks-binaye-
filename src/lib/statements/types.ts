@@ -2,6 +2,7 @@ import type {
   MoneyCents,
   FinancialSettlementStatus,
   FinancialBuilding,
+  ResidentSettlementStatus,
 } from "@/lib/financial/types";
 
 export type StatementTransactionType =
@@ -74,6 +75,17 @@ export type StatementFinancialPosition = {
   availableCreditCents: MoneyCents;
   settlementStatus: FinancialSettlementStatus;
 };
+
+export type ResidentStatementFinancialPosition = Omit<
+  StatementFinancialPosition,
+  | "settlementStatus"
+  | "totalIssuedDuesCents"
+  | "totalNetPaymentsCents"
+> & {
+  totalIssuedDuesCents: null;
+  totalNetPaymentsCents: null;
+  settlementStatus: ResidentSettlementStatus;
+};
 export type StatementPagination = {
   page: number;
   pageSize: number;
@@ -92,7 +104,7 @@ export type ApartmentStatementResult = {
   apartment: StatementApartment;
   period: StatementPeriod;
   totals: StatementTotals;
-  currentPosition: StatementFinancialPosition;
+  currentPosition: | StatementFinancialPosition | ResidentStatementFinancialPosition;
   entries: StatementEntry[];
   pagination: StatementPagination;
   generatedAt: string;

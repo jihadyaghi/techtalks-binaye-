@@ -1,10 +1,10 @@
-import type {StatementFinancialPosition} from "@/lib/statements/types";
+import type {StatementFinancialPosition,ResidentStatementFinancialPosition} from "@/lib/statements/types";
 import FinancialMetricCard from "@/components/financial/FinancialMetricCard";
 import FinancialStatusBadge from "@/components/financial/FinancialStatusBadge";
 import {formatMoney} from "@/components/financial/format";
 
 type Props = {
-  position: StatementFinancialPosition;
+  position: | StatementFinancialPosition | ResidentStatementFinancialPosition;
   currencyCode: string;
 };
 export default function StatementCurrentPosition({position,currencyCode}: Props) {

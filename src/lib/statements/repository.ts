@@ -107,7 +107,10 @@ const CONFIRMED_TRANSACTIONS_SQL = `
 
     b.billing_month AS billing_month,
 
-    DATE(b.issued_at) AS origin_date,
+    LEAST(
+    DATE(b.issued_at),
+    DATE(b.billing_month)
+    ) AS origin_date,
 
     CAST(
       d.amount_cents AS DECIMAL(65, 0)

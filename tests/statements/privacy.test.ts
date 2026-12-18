@@ -5,6 +5,7 @@ import {
   protectResidentFinancialPosition,
   protectResidentStatementTransactions,
   protectResidentStatementEntries,
+  getResidentSettlementStatus,
 } from "@/lib/statements/privacy";
 
 import {
@@ -377,5 +378,68 @@ describe("Resident statement entry privacy", () => {
 
     assert.equal(ledger.entries[0].id, "PAYMENT:100");
     assert.equal(ledger.entries[0].sourceId, "100");
+  });
+});
+describe("Resident settlement privacy", () => {
+  it("returns outstanding for a positive balance", () => {
+    assert.equal(
+      getResidentSettlementStatus("15000"),
+      "OUTSTANDING"
+    );
+  });
+
+  it("returns settled for a zero balance", () => {
+    assert.equal(
+      getResidentSettlementStatus("0"),
+      "SETTLED"
+    );
+  });
+
+  it("returns credit for a negative balance", () => {
+    assert.equal(
+      getResidentSettlementStatus("-5000"),
+      "CREDIT"
+    );
+  });
+
+  it("does not expose historical payment status", () => {
+    const position: StatementFinancialPosition = {
+      totalIssuedDuesCents: "50000",
+      totalNetPaymentsCents: "35000",
+      balanceCents: "15000",
+      outstandingCents: "15000",
+      availableCreditCents: "0",
+      settlementStatus: "PARTIALLY_PAID",
+    };
+
+    const result =
+      protectResidentFinancialPosition(position);
+
+    assert.equal(
+      result.settlementStatus,
+      "OUTSTANDING"
+    );
+
+    assert.equal(result.totalIssuedDuesCents, null);
+    assert.equal(result.totalNetPaymentsCents, null);
+  });
+
+  it("does not distinguish unpaid from partially paid residents", () => {
+    const position: StatementFinancialPosition = {
+      totalIssuedDuesCents: "15000",
+      totalNetPaymentsCents: "0",
+      balanceCents: "15000",
+      outstandingCents: "15000",
+      availableCreditCents: "0",
+      settlementStatus: "UNPAID",
+    };
+
+    const result =
+      protectResidentFinancialPosition(position);
+
+    assert.equal(
+      result.settlementStatus,
+      "OUTSTANDING"
+    );
   });
 });
