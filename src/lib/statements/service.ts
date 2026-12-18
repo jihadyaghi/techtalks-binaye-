@@ -28,6 +28,11 @@ import type {
   StatementEntry,
   ApartmentStatementResult,
 } from "./types";
+import {
+  protectResidentFinancialPosition,
+  protectResidentStatementEntries,
+  protectResidentStatementTransactions
+} from "./privacy";
 
 export function parseStatementFilters(params: URLSearchParams): StatementFilters {
   const period = parseFinancialPeriod(params);
@@ -75,12 +80,6 @@ function resolveAuthorizedPeriod(access: StatementAccess,filters: StatementFilte
     dateToExclusive,
   };
 }
-function sanitizeResidentEntries(entries: StatementEntry[]): StatementEntry[] {
-  return entries.map((entry) => ({
-    ...entry,
-    relatedRecordId: null,
-  }));
-}
 export async function getApartmentStatement(buildingId: string,apartmentId: string,filters: StatementFilters): Promise<ApartmentStatementResult> {
   requirePathId(buildingId, "Building");
   requirePathId(apartmentId, "Apartment");
@@ -112,11 +111,17 @@ export async function getApartmentStatement(buildingId: string,apartmentId: stri
         period.dateFrom,
         period.dateToExclusive
       );
-    const ledger =
-      calculateStatementLedger({
-        openingBalanceCents,
+    const authorizedTransactions =
+  access.accessType === "RESIDENT"
+    ? protectResidentStatementTransactions(
         transactions,
-      });
+        access.authorizedFrom!
+      )
+    : transactions;
+const ledger = calculateStatementLedger({
+  openingBalanceCents,
+  transactions: authorizedTransactions,
+});
     const currentPosition = await getCurrentStatementPosition(
         connection,
         buildingId,
@@ -134,7 +139,8 @@ export async function getApartmentStatement(buildingId: string,apartmentId: stri
     if (BigInt(ledger.totals.closingBalanceCents) !== BigInt(expectedClosingBalance)) {
       throw financialIntegrityError();
     }
-    const authorizedEntries = access.accessType === "RESIDENT" ? sanitizeResidentEntries(ledger.entries) : ledger.entries;
+    const authorizedEntries = access.accessType === "RESIDENT" ? protectResidentStatementEntries(ledger.entries) : ledger.entries;
+    const authorizedPosition = access.accessType === "RESIDENT" ? protectResidentFinancialPosition(currentPosition) : currentPosition;
     const total = authorizedEntries.length;
     const totalPages = Math.ceil(total / filters.pageSize);
     const offset = (filters.page - 1) * filters.pageSize;
@@ -144,7 +150,7 @@ export async function getApartmentStatement(buildingId: string,apartmentId: stri
       apartment,
       period,
       totals: ledger.totals,
-      currentPosition,
+      currentPosition: authorizedPosition,
       entries,
       pagination: {
         page: filters.page,

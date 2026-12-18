@@ -18,6 +18,7 @@ import type {
   SettlementStatistics,
   CollectionRate,
 } from "./types";
+import {getCollectionRate} from "./collection-repository";
 
 export function calculateBuildingPosition(apartments: FinancialApartmentRow[]): BuildingFinancialPosition {
   let totalIssued = BigInt(0);
@@ -78,13 +79,6 @@ export function calculateSettlementStatistics(apartments: FinancialApartmentRow[
   }
   return statistics;
 }
-function unavailableCollectionRate(): CollectionRate {
-  return {
-    eligibleDuesCents: "0",
-    effectiveAllocatedCents: "0",
-    percentage: null,
-  };
-}
 export async function getBuildingFinancialSummary(buildingId: string, period: FinancialPeriod): Promise<BuildingFinancialSummary> {
   requirePathId(buildingId, "Building");
   const connection = await pool.getConnection();
@@ -108,7 +102,7 @@ export async function getBuildingFinancialSummary(buildingId: string, period: Fi
             payments: 0,
             total: 0,
           };
-    const collectionRate = unavailableCollectionRate();
+    const collectionRate = await getCollectionRate(connection,buildingId,period);
     const summary: BuildingFinancialSummary = {
       building,
       period,

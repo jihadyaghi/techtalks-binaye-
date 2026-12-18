@@ -133,8 +133,9 @@ export type ResidentFinancialSummary = {
   building: FinancialBuilding;
   apartment: ResidentApartment;
   authorizedApartments: ResidentApartment[];
-  totalIssuedCents: MoneyCents;
-  totalConfirmedPaidCents: MoneyCents;
+  totalIssuedCents: MoneyCents | null;
+  totalConfirmedPaidCents: MoneyCents | null;
+  balanceCents: MoneyCents;
   outstandingCents: MoneyCents;
   creditCents: MoneyCents;
   settlementStatus: FinancialSettlementStatus;

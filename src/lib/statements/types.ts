@@ -1,10 +1,15 @@
-import type {MoneyCents,FinancialSettlementStatus,FinancialBuilding} from "@/lib/financial/types";
+import type {
+  MoneyCents,
+  FinancialSettlementStatus,
+  FinancialBuilding,
+} from "@/lib/financial/types";
 
 export type StatementTransactionType =
   | "DUE"
   | "ADJUSTMENT"
   | "PAYMENT"
   | "REVERSAL";
+
 export type StatementPeriod = {
   dateFrom: string;
   dateToExclusive: string;
@@ -32,6 +37,7 @@ export type StatementTransaction = {
   postedAt: string;
   transactionDate: string | null;
   billingMonth: string | null;
+  originDate?: string;
   signedAmountCents: MoneyCents;
   relatedRecordId: string | null;
 };
@@ -61,8 +67,8 @@ export type StatementTotals = {
   closingBalanceCents: MoneyCents;
 };
 export type StatementFinancialPosition = {
-  totalIssuedDuesCents: MoneyCents;
-  totalNetPaymentsCents: MoneyCents;
+  totalIssuedDuesCents: MoneyCents | null;
+  totalNetPaymentsCents: MoneyCents | null;
   balanceCents: MoneyCents;
   outstandingCents: MoneyCents;
   availableCreditCents: MoneyCents;
