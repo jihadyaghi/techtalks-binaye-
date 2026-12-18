@@ -22,10 +22,8 @@ function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
 }
 
-export function navItemsFor(
-  buildingId: string,
-  role: BuildingRole
-): NavItem[] {
+export function navItemsFor(buildingId: string,role: BuildingRole): NavItem[] {
+  const base = `/buildings/${buildingId}`;
   const items: NavItem[] = [
     {
       href: "/dashboard/buildings",
@@ -33,41 +31,51 @@ export function navItemsFor(
       icon: "overview",
     },
   ];
-
+  const isManagement = role === "BUILDING_ADMIN" || role === "TREASURER";
+  if (!isManagement) {
+    items.push({
+      href: `${base}/resident`,
+      label: "My Apartment",
+      icon: "resident",
+    });
+    return items;
+  }
+  items.push({
+    href: `${base}/financial`,
+    label: "Financial Overview",
+    icon: "financial",
+  });
   if (role === "BUILDING_ADMIN") {
     items.push({
-      href: `/buildings/${buildingId}/apartments`,
+      href: `${base}/apartments`,
       label: "Apartments",
       icon: "apartments",
     });
   }
-
-  if (
-    role === "BUILDING_ADMIN" ||
-    role === "TREASURER"
-  ) {
-    items.push({
-      href: `/buildings/${buildingId}/shares`,
+  items.push(
+    {
+      href: `${base}/shares`,
       label: "Apartment shares",
       icon: "shares",
-    });
-
-    items.push({
-      href: `/buildings/${buildingId}/dues`,
+    },
+    {
+      href: `${base}/expenses`,
+      label: "Expenses",
+      icon: "expenses",
+    },
+    {
+      href: `${base}/dues`,
       label: "Monthly dues",
       icon: "dues",
-    });
-
-    items.push({
-      href: `/buildings/${buildingId}/payments`,
+    },
+    {
+      href: `${base}/payments`,
       label: "Payments",
       icon: "payments",
-    });
-  }
-
+    }
+  );
   return items;
 }
-
 export default function BuildingShell({
   building,
   role,
