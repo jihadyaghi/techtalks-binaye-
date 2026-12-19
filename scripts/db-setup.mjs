@@ -69,7 +69,74 @@ function runSql(file) {
   if (result.error) throw new Error(`Could not run the mysql client (${cli}). Set MYSQL_CLI to its path. ${result.error.message}`);
   if (result.status !== 0) throw new Error(`${path.basename(file)} failed:\n${result.stderr.trim()}`);
 }
+async function isAssignmentCancellationApplied(connection) {
+  const [columns] = await connection.query(
+    `SELECT COLUMN_NAME AS name
+     FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = ?
+       AND TABLE_NAME = 'apartment_assignments'
+       AND COLUMN_NAME IN (
+         'cancelled_at',
+         'cancelled_by',
+         'cancellation_reason'
+       )`,
+    [db.database]
+  );
 
+  const [constraints] = await connection.query(
+    `SELECT CONSTRAINT_NAME AS name
+     FROM information_schema.TABLE_CONSTRAINTS
+     WHERE TABLE_SCHEMA = ?
+       AND TABLE_NAME = 'apartment_assignments'
+       AND (
+         (
+           CONSTRAINT_NAME = 'fk_assignment_cancelled_by'
+           AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+         )
+         OR (
+           CONSTRAINT_NAME = 'chk_assignment_cancellation'
+           AND CONSTRAINT_TYPE = 'CHECK'
+         )
+       )`,
+    [db.database]
+  );
+
+  const [indexes] = await connection.query(
+    `SELECT DISTINCT INDEX_NAME AS name
+     FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = ?
+       AND TABLE_NAME = 'apartment_assignments'
+       AND INDEX_NAME IN (
+         'idx_assignment_cancelled_by',
+         'idx_assignment_user_cancelled_dates',
+         'idx_assignment_apartment_cancelled_dates'
+       )`,
+    [db.database]
+  );
+
+  const fullyApplied =
+    columns.length === 3 &&
+    constraints.length === 2 &&
+    indexes.length === 3;
+
+  if (fullyApplied) {
+    return true;
+  }
+
+  const partiallyApplied =
+    columns.length > 0 ||
+    constraints.length > 0 ||
+    indexes.length > 0;
+
+  if (partiallyApplied) {
+    throw new Error(
+      "Migration 009 is partially applied. " +
+      "Inspect the apartment_assignments schema before continuing."
+    );
+  }
+
+  return false;
+}
 async function main() {
   console.log(`Database ${db.database} on ${db.host}:${db.port} as ${db.user}`);
   let server;
@@ -85,7 +152,20 @@ async function main() {
   await server.changeUser({ database: db.database });
 
   for (const [number, file] of migrations()) {
-    const marker = MARKERS[number];
+  if (number === "009") {
+    const applied =
+      await isAssignmentCancellationApplied(server);
+
+    if (applied) {
+      console.log(
+        `  skip  ${path.relative(ROOT, file)} (already applied)`
+      );
+
+      continue;
+    }
+  }
+
+  const marker = MARKERS[number];
     if (marker) {
       const [rows] = await server.query("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?", [db.database, marker]);
       if (rows.length > 0) {

@@ -38,12 +38,58 @@ export type NewAssignmentInput = {
 };
 
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string> };
+function isRequestObject(
+  body: unknown
+): body is Record<string, unknown> {
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    !Array.isArray(body)
+  );
+}
+
+function getUnknownFieldErrors(
+  body: Record<string, unknown>,
+  allowedFields: readonly string[]
+): Record<string, string> {
+  const errors: Record<string, string> =
+    Object.create(null);
+
+  for (const field of Object.keys(body)) {
+    if (!allowedFields.includes(field)) {
+      errors[field] = "This field is not allowed.";
+    }
+  }
+
+  return errors;
+}
 
 export function validateNewAssignment(body: unknown): ValidationResult<NewAssignmentInput> {
-  const errors: Record<string, string> = {};
-  const b = (body ?? {}) as Record<string, unknown>;
+  if (!isRequestObject(body)) {
+  return {
+    ok: false,
+    errors: {
+      userId: "The request body must be an object.",
+    },
+  };
+}
 
-  const userId = typeof b.userId === "number" ? String(b.userId) : b.userId;
+const b = body;
+
+const errors = getUnknownFieldErrors(b, [
+  "userId",
+  "type",
+  "startDate",
+  "endDate",
+  "notes",
+]);
+
+  const userId =
+  typeof b.userId === "number"
+    ? Number.isSafeInteger(b.userId)
+      ? String(b.userId)
+      : null
+    : b.userId;
   if (typeof userId !== "string" || !isPositiveId(userId)) errors.userId = "Choose a person.";
 
   if (!ASSIGNMENT_TYPES.includes(b.type as AssignmentType)) errors.type = "Type must be OWNER or TENANT.";
@@ -77,12 +123,40 @@ export function validateNewAssignment(body: unknown): ValidationResult<NewAssign
   };
 }
 
-export function validateEndAssignment(body: unknown): ValidationResult<{ endDate: string }> {
-  const b = (body ?? {}) as Record<string, unknown>;
-  if (!isValidDate(b.endDate)) {
-    return { ok: false, errors: { endDate: "End date must be a valid date (YYYY-MM-DD)." } };
+export function validateEndAssignment(
+  body: unknown
+): ValidationResult<{ endDate: string }> {
+  if (!isRequestObject(body)) {
+    return {
+      ok: false,
+      errors: {
+        endDate: "The request body must be an object.",
+      },
+    };
   }
-  return { ok: true, value: { endDate: b.endDate } };
+
+  const errors = getUnknownFieldErrors(body, [
+    "endDate",
+  ]);
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  if (!isValidDate(body.endDate)) {
+    return {
+      ok: false,
+      errors: {
+        endDate:
+          "End date must be a valid date (YYYY-MM-DD).",
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    value: { endDate: body.endDate },
+  };
 }
 
 export function isPositiveId(value: string): boolean {
@@ -90,4 +164,54 @@ export function isPositiveId(value: string): boolean {
     /^[1-9][0-9]{0,19}$/.test(value) &&
     BigInt(value) <= BigInt("18446744073709551615")
   );
+}
+export type CancelAssignmentInput = {
+  reason: string;
+};
+
+export function validateCancelAssignment(
+  body: unknown
+): ValidationResult<CancelAssignmentInput> {
+  if (!isRequestObject(body)) {
+    return {
+      ok: false,
+      errors: {
+        reason: "A cancellation reason is required.",
+      },
+    };
+  }
+
+  const errors = getUnknownFieldErrors(body, [
+    "reason",
+  ]);
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  if (typeof body.reason !== "string") {
+    return {
+      ok: false,
+      errors: {
+        reason: "A cancellation reason is required.",
+      },
+    };
+  }
+
+  const reason = body.reason.trim();
+
+  if (reason.length === 0 || reason.length > 500) {
+    return {
+      ok: false,
+      errors: {
+        reason:
+          "Enter a reason between 1 and 500 characters.",
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    value: { reason },
+  };
 }

@@ -22,8 +22,12 @@ function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
 }
 
-export function navItemsFor(buildingId: string,role: BuildingRole): NavItem[] {
+export function navItemsFor(
+  buildingId: string,
+  role: BuildingRole
+): NavItem[] {
   const base = `/buildings/${buildingId}`;
+
   const items: NavItem[] = [
     {
       href: "/dashboard/buildings",
@@ -31,27 +35,42 @@ export function navItemsFor(buildingId: string,role: BuildingRole): NavItem[] {
       icon: "overview",
     },
   ];
-  const isManagement = role === "BUILDING_ADMIN" || role === "TREASURER";
+
+  const isManagement =
+    role === "BUILDING_ADMIN" ||
+    role === "TREASURER";
+
   if (!isManagement) {
     items.push({
       href: `${base}/resident`,
       label: "My Apartment",
       icon: "resident",
     });
+
     return items;
   }
+
   items.push({
     href: `${base}/financial`,
     label: "Financial Overview",
     icon: "financial",
   });
+
   if (role === "BUILDING_ADMIN") {
-    items.push({
-      href: `${base}/apartments`,
-      label: "Apartments",
-      icon: "apartments",
-    });
+    items.push(
+      {
+        href: `${base}/apartments`,
+        label: "Apartments",
+        icon: "apartments",
+      },
+      {
+        href: `${base}/members`,
+        label: "Members",
+        icon: "members",
+      }
+    );
   }
+
   items.push(
     {
       href: `${base}/shares`,
@@ -74,6 +93,7 @@ export function navItemsFor(buildingId: string,role: BuildingRole): NavItem[] {
       icon: "payments",
     }
   );
+
   return items;
 }
 export default function BuildingShell({

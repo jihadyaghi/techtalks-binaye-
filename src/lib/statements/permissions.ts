@@ -42,6 +42,7 @@ async function getCurrentAssignment(connection: PoolConnection,apartmentId: stri
      WHERE apartment_id = ?
        AND user_id = ?
        AND assignment_type IN ('OWNER', 'TENANT')
+       AND cancelled_at IS NULL
        AND start_date <= UTC_DATE()
        AND (
          end_date IS NULL
@@ -111,8 +112,9 @@ export async function listAuthorizedResidentApartments(connection: PoolConnectio
        ON aa.apartment_id = a.id
      WHERE a.building_id = ?
        AND aa.user_id = ?
-       AND aa.assignment_type IN ('OWNER', 'TENANT')
-       AND aa.start_date <= UTC_DATE()
+       AND assignment_type IN ('OWNER', 'TENANT')
+       AND cancelled_at IS NULL
+       AND start_date <= UTC_DATE()
        AND (
          aa.end_date IS NULL
          OR aa.end_date >= UTC_DATE()

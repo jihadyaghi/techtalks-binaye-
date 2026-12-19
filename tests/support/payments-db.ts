@@ -20,7 +20,9 @@ export const testDb = {
   name: process.env.TEST_DB_NAME ?? "binaye_payments_test",
 };
 
-function migrationFiles(): string[] {
+function migrationFiles(
+  throughMigration = "999"
+): string[] {
   const dir = path.join(ROOT, "database/migrations");
   const fixtures = path.join(ROOT, "tests/fixtures/dependency-migrations");
   const files = new Map<string, string>();
@@ -29,7 +31,10 @@ function migrationFiles(): string[] {
   for (const name of readdirSync(fixtures).filter((f) => f.endsWith(".sql"))) {
     if (!files.has(name.slice(0, 3))) files.set(name.slice(0, 3), path.join(fixtures, name));
   }
-  const ordered = [...files.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, file]) => file);
+  const ordered = [...files.entries()]
+  .filter(([number]) => number <= throughMigration)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([, file]) => file);
   // Default roles must exist before anything assigns them.
   ordered.splice(1, 0, path.join(ROOT, "database/seeds/001_default_roles.sql"));
   return ordered;
@@ -76,13 +81,21 @@ export const ids = {
   oct301: "131", // $100 (building 3)
 };
 
-export async function createTestDatabase() {
-  if (!testDb.name.endsWith("_test")) throw new Error("TEST_DB_NAME must end with _test: the database is dropped and recreated.");
+export async function createTestDatabase(
+  throughMigration = "999"
+) {
+  if (
+    !/^[a-zA-Z0-9_]+_test$/.test(testDb.name)
+  ) {
+    throw new Error(
+      "TEST_DB_NAME must be a safe database name ending in _test."
+    );
+  }
   const server = await mysql.createConnection({ host: testDb.host, port: testDb.port, user: testDb.user, password: testDb.password });
   await server.query(`DROP DATABASE IF EXISTS \`${testDb.name}\``);
   await server.query(`CREATE DATABASE \`${testDb.name}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`);
   await server.end();
-  for (const file of migrationFiles()) {
+  for (const file of migrationFiles(throughMigration)) {
     if (!existsSync(file)) throw new Error(`Missing migration ${file}`);
     runSqlFile(file);
   }
@@ -93,7 +106,24 @@ export async function createTestDatabase() {
     await db.end();
   }
 }
+export function applyAssignmentCancellationMigration() {
+  if (testDb.name !== "binaye_preservation_test") {
+    throw new Error(
+      "Migration preservation tests require binaye_preservation_test."
+    );
+  }
 
+  const file = path.join(
+    ROOT,
+    "database/migrations/009_assignment_cancellation.sql"
+  );
+
+  if (!existsSync(file)) {
+    throw new Error(`Missing migration ${file}`);
+  }
+
+  runSqlFile(file);
+}
 /** Remove all payments between tests. TRUNCATE skips the no-delete triggers; FK checks are off only here. */
 export async function resetPayments() {
   const db = await adminConnection();

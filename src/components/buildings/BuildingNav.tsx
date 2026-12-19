@@ -9,6 +9,7 @@ export type NavItem = {
     | "overview"
     | "financial"
     | "apartments"
+    | "members"
     | "shares"
     | "expenses"
     | "dues"
@@ -65,6 +66,16 @@ function Icon({name}: {
       </svg>
     );
   }
+  if (name === "members") {
+  return (
+    <svg {...common}>
+      <circle cx="9" cy="7" r="3" />
+      <path d="M3 21v-3a6 6 0 0 1 12 0v3" />
+      <path d="M16 4a3 3 0 0 1 0 6" />
+      <path d="M21 21v-3a6 6 0 0 0-4-5.7" />
+    </svg>
+  );
+}
   if (name === "apartments") {
     return (
       <svg {...common}>

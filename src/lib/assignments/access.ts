@@ -4,6 +4,7 @@ import type { RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
 import { getCurrentUser as getSessionUser } from "@/lib/dal";
 import { ApiError } from "./errors";
+import { loadRoleCodes } from "@/lib/payments/permissions";
 
 export type CurrentUser = { id: string; name: string; isPlatformAdmin: boolean };
 
@@ -48,54 +49,76 @@ export type ApartmentAccess = {
  *  - manage: platform admin, or an ACTIVE member with the BUILDING_ADMIN role
  * Throws 404 if the apartment doesn't exist, 403 if the user can't view it.
  */
-export async function getApartmentAccess(user: CurrentUser, apartmentId: string): Promise<ApartmentAccess> {
-  const [apartments] = await pool.query<RowDataPacket[]>(
-  `SELECT
-      a.id,
-      a.building_id,
-      a.apartment_number
-   FROM apartments a
-   INNER JOIN buildings b
-     ON b.id = a.building_id
-   INNER JOIN building_requests br
-     ON br.approved_building_id = b.id
-   WHERE a.id = ?
-     AND b.is_active = 1
-     AND br.status = 'APPROVED'
-   LIMIT 1`,
-  [apartmentId]
-  );
-  if (apartments.length === 0) throw new ApiError(404, "Apartment not found.");
-  const apt = apartments[0];
+/**
+ * Assignment management is restricted to active
+ * building administrators.
+ */
+export async function getApartmentAccess(
+  user: CurrentUser,
+  apartmentId: string
+): Promise<ApartmentAccess> {
+  const connection = await pool.getConnection();
 
-  let canView = user.isPlatformAdmin;
-  let canManage = user.isPlatformAdmin;
+  try {
+    const [apartments] =
+      await connection.query<RowDataPacket[]>(
+        `SELECT
+           CAST(a.id AS CHAR) AS id,
+           CAST(a.building_id AS CHAR) AS building_id,
+           a.apartment_number
+         FROM apartments a
+         INNER JOIN buildings b
+           ON b.id = a.building_id
+         WHERE a.id = ?
+           AND b.is_active = 1
+           AND EXISTS (
+             SELECT 1
+             FROM building_requests br
+             WHERE br.approved_building_id = b.id
+               AND br.status = 'APPROVED'
+           )
+         LIMIT 1`,
+        [apartmentId]
+      );
 
-  if (!user.isPlatformAdmin) {
-    const [memberships] = await pool.query<RowDataPacket[]>(
-      `SELECT m.id,
-              MAX(r.code = 'BUILDING_ADMIN') AS is_admin
-         FROM building_memberships m
-         LEFT JOIN membership_roles mr ON mr.membership_id = m.id
-         LEFT JOIN roles r ON r.id = mr.role_id
-        WHERE m.building_id = ? AND m.user_id = ? AND m.status = 'ACTIVE'
-        GROUP BY m.id`,
-      [apt.building_id, user.id],
-    );
-    if (memberships.length > 0) {
-      canView = true;
-      canManage = Number(memberships[0].is_admin) === 1;
+    if (apartments.length === 0) {
+      throw new ApiError(
+        404,
+        "Apartment not found."
+      );
     }
-  }
 
-  if (!canView) throw new ApiError(403, "You don't have access to this building.");
-  return {
-    apartmentId: String(apt.id),
-    buildingId: String(apt.building_id),
-    unitLabel: String(apt.apartment_number),
-    canView,
-    canManage,
-  };
+    const apartment = apartments[0];
+
+    const buildingId = String(
+      apartment.building_id
+    );
+
+    const roles = await loadRoleCodes(
+      connection,
+      user.id,
+      buildingId
+    );
+
+    if (!roles.has("BUILDING_ADMIN")) {
+      throw new ApiError(
+        403,
+        "Only building administrators can access apartment assignments."
+      );
+    }
+
+    return {
+      apartmentId: String(apartment.id),
+      buildingId,
+      unitLabel: String(
+        apartment.apartment_number
+      ),
+      canView: true,
+      canManage: true,
+    };
+  } finally {
+    connection.release();
+  }
 }
 
 export function requireManage(access: ApartmentAccess) {
