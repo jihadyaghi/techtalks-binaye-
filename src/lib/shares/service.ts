@@ -128,11 +128,10 @@ async function lockDraft(connection: PoolConnection, buildingId: string, version
   return row;
 }
 
-/** Apartments of this building, plus any referenced apartments from elsewhere (so validation can reject them). */
+/** Loads and locks apartments belonging to the building. */
 async function apartmentRowsForItems(
   connection: PoolConnection,
-  buildingId: string,
-  _apartmentIds: readonly string[]
+  buildingId: string
 ): Promise<ApartmentRow[]> {
   const [rows] = await connection.execute<
     ApartmentRow[]
@@ -335,7 +334,7 @@ requireId(item.apartmentId, "Apartment ID");
     await checkRole(connection, userId, buildingId, true);
     await lockBuilding(connection, buildingId);
     await lockDraft(connection, buildingId, versionId);
-    const apartmentRows = await apartmentRowsForItems(connection, buildingId, items.map(item => item.apartmentId));
+    const apartmentRows = await apartmentRowsForItems(connection, buildingId);
     validateItems(buildingId, apartmentRows, items, false);
     await connection.execute("DELETE FROM share_version_items WHERE share_version_id = ?", [versionId]);
     if (items.length) {
@@ -401,8 +400,7 @@ export async function approveVersion(
 
     const apartmentRows = await apartmentRowsForItems(
       connection,
-      buildingId,
-      itemInput.map((item) => item.apartmentId)
+      buildingId
     );
 
     const validation = validateItems(

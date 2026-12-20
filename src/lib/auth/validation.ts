@@ -11,8 +11,8 @@ export const emailSchema = z
 export const passwordSchema = z
   .string()
   .min(8, { error: "Password must be at least 8 characters." })
-  // bcrypt only uses the first 72 bytes of a password.
-  .max(72, { error: "Password must be at most 72 characters." });
+  // bcrypt only uses the first 72 bytes of a password, and letters outside English take more than one.
+  .refine((value) => new TextEncoder().encode(value).length <= 72, { error: "Password is too long (at most 72 bytes)." });
 
 export const loginSchema = z.object({
   email: emailSchema,
