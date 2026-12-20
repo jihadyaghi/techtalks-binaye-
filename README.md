@@ -4,8 +4,25 @@ Binaye helps residential buildings manage shared expenses, monthly dues, payment
 Building administrators, treasurers, owners and tenants each see what their role allows.
 This project is developed as part of the **TechTalks Internship Program**.
 
-**Status:** final sprint (Sprint 4). See [docs/FINAL_QA_REPORT.md](docs/FINAL_QA_REPORT.md) for test results and open points,
-and [docs/DEMO_CHECKLIST.md](docs/DEMO_CHECKLIST.md) for the presentation.
+**Status:** Completed internship MVP (December 2026), deployed for evaluation. Not intended for commercial production use without further hardening.
+
+**[Live application](https://techtalks-binaye-ten.vercel.app)** · **[Jira board](https://jihadyaghie.atlassian.net/jira/software/projects/BIN/boards/4)** · **[Visual demo](docs/qa-evidence/)**
+
+### Live demonstration
+
+The deployed application contains a fictional demonstration building, **Al Yasmine Residence**, with 12 apartments, 19 demo accounts, 18 owner/tenant assignments, three share versions and sample financial records. All 12 apartment balances matched the independent calculation reported by the demo seeding tool. Demo credentials are distributed privately to authorized evaluators; they are not included in this repository.
+
+### Screenshots
+
+Selected screenshots from the project's QA environment:
+
+| Financial dashboard | Apartment statement |
+|---|---|
+| ![Financial dashboard](docs/qa-evidence/47-dashboard.jpg) | ![Apartment statement](docs/qa-evidence/49-statement.jpg) |
+| **Monthly dues** | **Resident portal** |
+| ![Issued dues](docs/qa-evidence/36-dues-issued.jpg) | ![Resident portal](docs/qa-evidence/51-resident-portal.jpg) |
+
+See the [complete selected screenshot collection](docs/qa-evidence/) for membership, approvals, payment workflows, access controls and responsive layouts.
 
 ## 1. Features
 
@@ -57,6 +74,19 @@ Details: [monthly dues](docs/BIN-17-monthly-dues.md), [payments](docs/BIN-18-pay
 
 Next.js 16 (App Router, Route Handlers), React 19, TypeScript, Tailwind CSS, MySQL 8 with mysql2, Auth.js (NextAuth v5), bcryptjs, Zod, ESLint and the Node.js test runner.
 
+### Architecture and deployment
+
+```mermaid
+flowchart TD
+    A[Browser] --> B[Next.js application on Vercel]
+    B --> C[Server actions and API route handlers]
+    C --> D[Authentication, permissions and business services]
+    D --> E[mysql2 connection pool]
+    E -->|Verified TLS| F[MySQL 8.4 on Railway]
+```
+
+The database models users, building memberships and roles, apartments and assignments, versioned shares, expenses, dues, payments, allocations and audit records. Financial operations are handled on the server; access is scoped to the authenticated user's building memberships and permissions.
+
 ## 5. Getting started
 
 Requirements: Node.js 22.7 or newer, MySQL 8 with its `mysql` command-line client, and an internet connection for the build (fonts are downloaded from Google Fonts).
@@ -85,7 +115,7 @@ npm run build      # production build
 npm start          # run the production build
 ```
 
-To deploy with Vercel and Railway, follow [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md).
+The live application is hosted on Vercel with MySQL on Railway. To reproduce this deployment, follow [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md).
 
 The first platform administrator is set in the database, after signing up in the app:
 
@@ -113,11 +143,21 @@ In PowerShell: `Get-Content database/checks/expense_net_below_zero.sql | mysql -
 
 ## 6. Tests and checks
 
+Final pre-deployment QA reported 545 passing unit tests, 144 passing database tests on each of MySQL 8.0 and 8.4, and 583 browser checks in each of the local and simulated deployment environments. TypeScript, lint and production build checks passed. See the [final QA report](docs/FINAL_QA_REPORT.md) for scope and limitations. These results are not a claim of complete live-production QA; live demo balance reconciliation is a separate check.
+
 ```bash
-npm run test:shares        npm run test:dues          npm run test:payments      npm run test:statements
-npm run test:financial     npm run test:memberships   npm run test:assignments   npm run test:expenses
+npm run test:shares
+npm run test:dues
+npm run test:payments
+npm run test:statements
+npm run test:financial
+npm run test:memberships
+npm run test:assignments
+npm run test:expenses
 npm run test:database
-npx tsc --noEmit           npm run lint               npm run build
+npx tsc --noEmit
+npm run lint
+npm run build
 ```
 
 Database suites **delete and recreate** the database in `TEST_DB_NAME`, and refuse names that don't end in `_test`. Run them one at a time:
@@ -189,50 +229,31 @@ See `src/app/api/me/route.ts` for an example.
 - Sign-in and sign-up limits are kept in memory, so they reset on restart and aren't shared between servers.
 - Amounts in one building use one currency.
 
-## 10. GitHub workflow
+## 10. Documentation and collaboration
 
-To keep our code organized and avoid conflicts, every team member must work on a separate Git branch for their assigned Jira task.
-**Important: Do not push code directly to the `main` branch.**
-### Step 1: Switch to main
-Before starting a new task, open the project terminal and run:
+| Resource | Description |
+|---|---|
+| [Final QA report](docs/FINAL_QA_REPORT.md) | Test results, evidence and open limitations |
+| [Deployment guide](docs/DEPLOYMENT_GUIDE.md) | Vercel and Railway setup |
+| [Demo checklist](docs/DEMO_CHECKLIST.md) | Evaluation walkthrough |
+| [Monthly dues](docs/BIN-17-monthly-dues.md) | Dues business rules |
+| [Payment management](docs/BIN-18-payment-management.md) | Payment business rules |
+| [QA screenshots](docs/qa-evidence/) | Visual evidence |
+| [Jira board](https://jihadyaghie.atlassian.net/jira/software/projects/BIN/boards/4) | Sprint planning and task tracking |
 
-```bash
-git switch main
-```
-### Step 2: Pull the Latest Changes
-Always get the latest updates from GitHub before creating a new branch.
-```bash
-git pull origin main
-```
-### Step 3: Create Your Feature Branch
-Create a branch based on your assigned Jira task.
-
-```bash
-git switch -c feature/BIN-XX-short-name
-```
-
-### Step 4: Open a pull request
-After pushing your branch:
-1. Open the Binaye repository on GitHub.
-2. Select your feature branch.
-3. Click **Compare & pull request** (or open the Pull requests tab).
-4. Set the base branch to `main`.
-5. Add a clear title and description.
-6. Link or mention your Jira task.
-7. Request a code review from the team.
-
-**Do not merge your own Pull Request before the agreed team review.**
+The team used Jira tasks, feature branches, pull requests, code review and integration testing before merging into `main`. Future changes should follow the same review process.
 
 ## 11. Team members
-| Name | Sprint 1 Responsibility |
+
+| Name | Contributions |
 |---|---|
-| Jihad Ahmad Yaghi | Team Leader — Database |
-| Ahmad Zaher Shaaban | Dashboard |
-| Jaafar Mustafa Diab | Login Frontend |
-| Othman Elias Nsair | Authentication Backend |
+| Jihad Ahmad Yaghi — Team Leader | Database design and migrations, building creation and approval, apartment APIs, financial dashboard, apartment statements, sprint coordination, final integration, QA and deployment |
+| Ahmad Zaher Shaaban | Dashboard interface, versioned contribution shares and shared expense management |
+| Jaafar Mustafa Diab | Login and signup interfaces, owner and tenant assignments, monthly dues calculation and issuance |
+| Othman Elias Nsair | Authentication, session management, access controls, apartment management interfaces and payment management |
 
-**Integration and Testing:** All team members.
+Integration and testing were collaborative team activities.
 
----
+## Acknowledgments
 
-**TechTalks Internship — Binaye Project**
+Developed as part of the **TechTalks Internship Program**. Thank you to TechTalks for the opportunity to develop and deliver a collaborative full-stack project.
