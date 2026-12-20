@@ -34,6 +34,43 @@ export async function getExpenseRow(connection: PoolConnection, buildingId: stri
   return rows[0] ?? null;
 }
 
+/** Original amount plus its approved signed corrections. */
+export async function getExpenseNetCents(connection: PoolConnection, buildingId: string, originalExpenseId: string): Promise<bigint> {
+  const [rows] = await connection.execute<(RowDataPacket & { amount_cents: string })[]>(
+    `SELECT CAST(amount_cents AS CHAR) AS amount_cents FROM expenses
+      WHERE building_id=? AND (id=? OR (original_expense_id=? AND entry_type='ADJUSTMENT' AND status='APPROVED'))`,
+    [buildingId, originalExpenseId, originalExpenseId],
+  );
+  return rows.reduce((sum, row) => sum + BigInt(row.amount_cents), BigInt(0));
+}
+
+/** Active building administrators with an active account: the members who can approve expenses. */
+export async function listActiveAdminIds(connection: PoolConnection, buildingId: string): Promise<string[]> {
+  const [rows] = await connection.execute<(RowDataPacket & { id: string })[]>(
+    `SELECT CAST(m.user_id AS CHAR) AS id
+       FROM building_memberships m
+       JOIN users u ON u.id=m.user_id AND u.is_active=1
+       JOIN membership_roles mr ON mr.membership_id=m.id
+       JOIN roles r ON r.id=mr.role_id AND r.code='BUILDING_ADMIN'
+      WHERE m.building_id=? AND m.status='ACTIVE'`,
+    [buildingId],
+  );
+  return rows.map(row => row.id);
+}
+
+/** Everyone who edited each pending expense, from its audit records. */
+export async function listExpenseEditors(connection: PoolConnection, buildingId: string, expenseIds: readonly string[]): Promise<Map<string, Set<string>>> {
+  const editors = new Map<string, Set<string>>();
+  if (expenseIds.length === 0) return editors;
+  const [rows] = await connection.query<(RowDataPacket & { entity_id: string; actor_id: string })[]>(
+    `SELECT CAST(entity_id AS CHAR) AS entity_id,CAST(actor_user_id AS CHAR) AS actor_id FROM audit_logs
+      WHERE entity_type='EXPENSE' AND entity_id IN (?) AND building_id=? AND action='EXPENSE_UPDATED'`,
+    [expenseIds, buildingId],
+  );
+  for (const row of rows) editors.set(row.entity_id, (editors.get(row.entity_id) ?? new Set()).add(row.actor_id));
+  return editors;
+}
+
 export async function getCorrections(connection: PoolConnection, buildingId: string, originalExpenseId: string) {
   const [rows] = await connection.execute<ExpenseRow[]>(`${EXPENSE_SELECT} WHERE e.building_id=? AND e.original_expense_id=? ORDER BY e.created_at DESC,e.id DESC`, [buildingId, originalExpenseId]);
   return rows;
@@ -50,12 +87,8 @@ export async function getCategory(connection: PoolConnection, buildingId: string
 }
 
 export async function getCategoryRows(connection: PoolConnection, buildingId: string) {
-  const [rows] = await connection.execute<(RowDataPacket & { id: string; name: string; is_default: number; is_active: number })[]>("SELECT id,name,is_default,is_active FROM expense_categories WHERE building_id=? ORDER BY is_active DESC,name", [buildingId]);
+  const [rows] = await connection.execute<(RowDataPacket & { id: string; name: string; is_default: number; is_active: number })[]>("SELECT id,name,is_default,is_active FROM expense_categories WHERE building_id=? ORDER BY is_active DESC,name,id", [buildingId]);
   return rows;
-}
-
-export async function insertAudit(connection: PoolConnection, buildingId: string, userId: string, action: string, expenseId: string, details: Record<string, unknown>) {
-  await connection.execute("INSERT INTO audit_log (building_id,actor_user_id,action,entity_type,entity_id,details) VALUES (?,?,?,'expense',?,?)", [buildingId, userId, action, expenseId, JSON.stringify(details)]);
 }
 
 export type InsertResult = ResultSetHeader;

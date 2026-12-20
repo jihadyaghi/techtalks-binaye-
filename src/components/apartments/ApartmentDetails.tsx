@@ -115,7 +115,7 @@ export default function ApartmentDetails({
             <section aria-labelledby="residents-heading" className="rounded-xl border border-[#e2e8e4] bg-white p-5">
               <h2 id="residents-heading" className="text-sm font-semibold text-[#2b4339]">Owners &amp; tenants</h2>
               <p className="mt-2 text-xs leading-5 text-[#7c8981]">Current and past owners and tenants of this apartment.</p>
-              <Link href={`/apartments/${apartmentId}/residents`} className="mt-4 inline-block text-xs font-semibold text-[#1c765a] hover:underline">
+              <Link href={`${listHref}/${apartmentId}/residents`} className="mt-4 inline-block text-xs font-semibold text-[#1c765a] hover:underline">
                 Open owners &amp; tenants →
               </Link>
             </section>
@@ -126,9 +126,12 @@ export default function ApartmentDetails({
                 Open apartment shares →
               </Link>
             </section>
-            <section className="rounded-xl border border-dashed border-[#dce5df] bg-[#fbfcfb] p-5">
-              <h2 className="text-sm font-semibold text-[#52645a]">Balance &amp; payments</h2>
-              <p className="mt-2 text-xs leading-5 text-[#88948d]">Will appear here once dues and payments are added in a later sprint.</p>
+            <section aria-labelledby="statement-heading" className="rounded-xl border border-[#e2e8e4] bg-white p-5">
+              <h2 id="statement-heading" className="text-sm font-semibold text-[#2b4339]">Balance &amp; payments</h2>
+              <p className="mt-2 text-xs leading-5 text-[#7c8981]">Issued dues, confirmed payments and the current balance of this apartment.</p>
+              <Link href={`${listHref}/${apartmentId}/statement`} className="mt-4 inline-block text-xs font-semibold text-[#1c765a] hover:underline">
+                Open apartment statement →
+              </Link>
             </section>
           </aside>
         </div>

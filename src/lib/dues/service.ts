@@ -12,7 +12,8 @@ import "server-only";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
 import { createAuditLog } from "@/lib/audit";
-import { withTransaction } from "@/lib/database/transaction";
+import { buildingFinanceLock } from "@/lib/buildings/locks";
+import { NamedLockTimeoutError, withTransaction } from "@/lib/database/transaction";
 import { requirePathId } from "@/lib/http";
 import {
   AllocationError,
@@ -41,6 +42,7 @@ import type {
 const MAX_NOTES_LENGTH = 1000;
 const MAX_REASON_LENGTH = 2000;
 const MYSQL_DUPLICATE_ENTRY = 1062;
+const MAX_TOTAL_CENTS = BigInt("9223372036854775807"); // signed BIGINT, the type of dues_batches.total_cents
 
 // ---------------------------------------------------------------------------
 // Input parsing
@@ -247,6 +249,10 @@ async function computeRun(connection: PoolConnection, buildingId: string, billin
         ? "Every approved expense for this month has already been billed. New approved expenses or adjustments will appear here."
         : "There are no approved, unbilled expenses for this month.",
     );
+  }
+
+  if (expenseTotalCents > MAX_TOTAL_CENTS || expenseTotalCents < -MAX_TOTAL_CENTS) {
+    blockers.push("The total of this month's expenses is larger than the system can bill. Check the recorded amounts.");
   }
 
   const applicable = await loadApplicableShares(connection, buildingId, billingMonth);
@@ -458,6 +464,8 @@ export async function createDuesDraft(buildingId: string, userId: string, body: 
     return await withTransaction(async (connection) => {
       await requireDuesPermission(connection, userId, buildingId, "canGenerate");
       const { currencyCode } = await readBuilding(connection, buildingId, true); // locks the building
+      // Checked again under the lock, so a role removed while this request waited is respected.
+      await requireDuesPermission(connection, userId, buildingId, "canGenerate", true);
 
       const run = await computeRun(connection, buildingId, billingMonth);
       if (run.blockers.length > 0 || !run.shareVersion) {
@@ -556,13 +564,29 @@ async function lockDraft(connection: PoolConnection, buildingId: string, batchId
   return batch;
 }
 
+/**
+ * Issuing changes confirmed balances, so it holds the same per-building finance lock as payment approvals:
+ * a payment can't be approved against a balance that this run is changing at the same moment.
+ */
+async function withFinanceLock<T>(buildingId: string, operation: (connection: PoolConnection) => Promise<T>): Promise<T> {
+  try {
+    return await withTransaction(operation, { lock: buildingFinanceLock(buildingId) });
+  } catch (error) {
+    if (error instanceof NamedLockTimeoutError) {
+      throw new DuesError(409, "Another financial action in this building is in progress. Please try again in a moment.", "FINANCE_BUSY");
+    }
+    throw error;
+  }
+}
+
 /** Building Admin: issue a draft. After this the run is final and visible to Payment Management. */
 export async function issueDuesBatch(buildingId: string, batchId: string, userId: string): Promise<DuesBatchDetail> {
   requirePathId(buildingId, "Building");
   requirePathId(batchId, "Dues run");
-  return withTransaction(async (connection) => {
+  return withFinanceLock(buildingId, async (connection) => {
     await requireDuesPermission(connection, userId, buildingId, "canReview");
     const { currencyCode } = await readBuilding(connection, buildingId, true);
+    await requireDuesPermission(connection, userId, buildingId, "canReview", true);
     const batch = await lockDraft(connection, buildingId, batchId);
 
     // Re-check what was frozen in the draft before making it final.
@@ -625,6 +649,7 @@ export async function rejectDuesBatch(buildingId: string, batchId: string, userI
   return withTransaction(async (connection) => {
     await requireDuesPermission(connection, userId, buildingId, "canReview");
     const { currencyCode } = await readBuilding(connection, buildingId, true);
+    await requireDuesPermission(connection, userId, buildingId, "canReview", true);
     const batch = await lockDraft(connection, buildingId, batchId);
 
     const [update] = await connection.execute<ResultSetHeader>(

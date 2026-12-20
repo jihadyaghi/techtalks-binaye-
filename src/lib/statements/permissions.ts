@@ -57,10 +57,10 @@ async function getCurrentAssignment(connection: PoolConnection,apartmentId: stri
   );
   return rows[0] ?? null;
 }
-export async function requireStatementAccess(connection: PoolConnection,buildingId: string,apartmentId: string): Promise<StatementAccess> {
+export async function requireStatementAccess(connection: PoolConnection,buildingId: string,apartmentId: string,userId: string): Promise<StatementAccess> {
   requirePathId(buildingId, "Building");
   requirePathId(apartmentId, "Apartment");
-  const access = await loadFinancialAccess(connection,buildingId);
+  const access = await loadFinancialAccess(connection,buildingId,userId);
   const belongsToBuilding = await apartmentBelongsToBuilding(connection,buildingId,apartmentId);
   if (!belongsToBuilding) {
     throw forbidden("You do not have access to this apartment.");
@@ -91,9 +91,9 @@ export async function requireStatementAccess(connection: PoolConnection,building
     authorizedToExclusive: assignment.authorized_to_exclusive,
   };
 }
-export async function listAuthorizedResidentApartments(connection: PoolConnection,buildingId: string): Promise<ResidentApartment[]> {
+export async function listAuthorizedResidentApartments(connection: PoolConnection,buildingId: string,userId: string): Promise<ResidentApartment[]> {
   requirePathId(buildingId, "Building");
-  const access = await loadFinancialAccess(connection,buildingId);
+  const access = await loadFinancialAccess(connection,buildingId,userId);
   if (!access.permissions.canViewOwnStatements) {
     throw forbidden("You do not have resident access to this building.");
   }

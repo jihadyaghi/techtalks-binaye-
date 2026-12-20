@@ -12,9 +12,10 @@ import type {MyBuilding,BuildingRequest} from "@/types/buildings";
 
 interface BuildingOnboardingProps {
   userName: string;
+  userEmail: string;
   isPlatformAdmin: boolean;
 }
-export default function BuildingOnboarding({userName, isPlatformAdmin}: BuildingOnboardingProps) {
+export default function BuildingOnboarding({userName, userEmail, isPlatformAdmin}: BuildingOnboardingProps) {
   const [buildings, setBuildings] = useState<MyBuilding[]>([]);
   const [requests, setRequests] = useState<BuildingRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -327,15 +328,13 @@ export default function BuildingOnboarding({userName, isPlatformAdmin}: Building
                     Join a Building
                   </h3>
                   <p className="mt-3 flex-1 text-sm leading-relaxed text-[#68766e]">
-                    Become a member of an existing
-                    residential building.
+                    Ask the administrator of your building to add you
+                    from the Members page, using the email of this
+                    account. The building then appears here.
                   </p>
-                  <button
-                    type="button"
-                    disabled
-                    className="mt-7 cursor-not-allowed rounded-lg border border-[#e8ece9] bg-[#f0f3f1] px-5 py-3 text-sm font-semibold text-[#68766e]">
-                    Coming Soon
-                  </button>
+                  <p className="mt-7 break-all rounded-lg bg-[#f0f3f1] px-5 py-3 text-center text-sm font-semibold text-[#426c57]">
+                    {userEmail}
+                  </p>
                 </article>
               </div>
             </section>

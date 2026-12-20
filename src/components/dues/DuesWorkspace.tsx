@@ -91,7 +91,8 @@ export default function DuesWorkspace({ buildingId, buildingName }: { buildingId
                 No dues have been generated yet.{data.permissions.canGenerate ? " Choose a billing month above to start." : ""}
               </p>
             ) : (
-              <div className="mt-4 overflow-x-auto">
+              // relative: keeps the visually hidden column title inside the scroll area on phones
+              <div className="relative mt-4 overflow-x-auto">
                 <table className="w-full min-w-[720px] text-left text-sm">
                   <thead className="text-[10px] uppercase tracking-[.12em] text-[#839087]">
                     <tr>

@@ -1,6 +1,5 @@
 import "server-only";
 import type { PoolConnection } from "mysql2/promise";
-import { requireApiUser } from "@/lib/buildings/access";
 import { loadRoleCodes } from "@/lib/payments/permissions";
 import { forbidden } from "./errors";
 import type { FinancialPermissions } from "./types";
@@ -30,27 +29,30 @@ const ACTION_MESSAGES: Record<FinancialAction,string> = {
   canViewOwnStatements: "You do not have permission to view resident financial statements.",
   canViewPendingApprovals: "You do not have permission to view pending financial approvals.",
 };
-export async function loadFinancialAccess(connection: PoolConnection,buildingId: string): Promise<FinancialAccessContext> {
-  const user = await requireApiUser();
-  const roles = await loadRoleCodes(connection,user.id,buildingId);
+/**
+ * userId comes from requireApiUser(), called before the connection is taken. Checking the session needs a
+ * connection of its own, so doing it here could leave every request of a full pool waiting for another one.
+ */
+export async function loadFinancialAccess(connection: PoolConnection,buildingId: string,userId: string): Promise<FinancialAccessContext> {
+  const roles = await loadRoleCodes(connection,userId,buildingId);
   if (roles.size === 0) {
     throw forbidden("You do not have access to this building.");
   }
   const permissions = financialPermissionsFor(roles);
   return {
-    userId: user.id,
+    userId,
     buildingId,
     roles,
     permissions,
   };
 }
-export async function requireFinancialPermission(connection: PoolConnection,buildingId: string,action: FinancialAction): Promise<FinancialAccessContext> {
-  const access = await loadFinancialAccess(connection,buildingId);
+export async function requireFinancialPermission(connection: PoolConnection,buildingId: string,userId: string,action: FinancialAction): Promise<FinancialAccessContext> {
+  const access = await loadFinancialAccess(connection,buildingId,userId);
   if (!access.permissions[action]) {
     throw forbidden(ACTION_MESSAGES[action]);
   }
   return access;
 }
-export async function requireBuildingFinancialAccess(connection: PoolConnection,buildingId: string): Promise<FinancialAccessContext> {
-  return requireFinancialPermission(connection,buildingId,"canViewBuildingDashboard");
+export async function requireBuildingFinancialAccess(connection: PoolConnection,buildingId: string,userId: string): Promise<FinancialAccessContext> {
+  return requireFinancialPermission(connection,buildingId,userId,"canViewBuildingDashboard");
 }

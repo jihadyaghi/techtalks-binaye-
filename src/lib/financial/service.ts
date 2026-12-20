@@ -1,6 +1,7 @@
 import "server-only";
 
 import pool from "@/lib/db";
+import { requireApiUser } from "@/lib/buildings/access";
 import { requirePathId } from "@/lib/http";
 
 import {
@@ -40,6 +41,7 @@ export async function getBuildingFinancialSummary(
 ): Promise<BuildingFinancialSummary> {
   requirePathId(buildingId, "Building");
 
+  const user = await requireApiUser();
   const connection = await pool.getConnection();
 
   try {
@@ -54,7 +56,8 @@ export async function getBuildingFinancialSummary(
     const access =
       await requireBuildingFinancialAccess(
         connection,
-        buildingId
+        buildingId,
+        user.id
       );
 
     const building =

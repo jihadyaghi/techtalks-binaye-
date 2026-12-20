@@ -1,38 +1,64 @@
 import "server-only";
 
 /**
- * Simple in-memory limit on failed logins per email: after MAX_FAILURES
- * failures within WINDOW_MS, further attempts are refused until the window ends.
+ * Small in-memory limits: failed logins per email, and new accounts per client address.
  *
- * It lives in server memory, so it resets on restart and isn't shared between
- * server instances. Good enough for Sprint 1; move it to MySQL/Redis if the app
- * runs on more than one instance.
+ * They live in server memory, so they reset on restart and aren't shared between server instances.
+ * Move them to MySQL/Redis if the app runs on more than one instance.
  */
-const MAX_FAILURES = 5;
-const WINDOW_MS = 15 * 60 * 1000;
+const MAX_ENTRIES = 10_000;
 
-type Entry = { failures: number; firstFailureAt: number };
-const failedLogins = new Map<string, Entry>();
+type Entry = { count: number; startedAt: number };
 
-function current(key: string) {
-  const entry = failedLogins.get(key);
-  if (entry && Date.now() - entry.firstFailureAt > WINDOW_MS) {
-    failedLogins.delete(key);
-    return undefined;
+class WindowCounter {
+  private entries = new Map<string, Entry>();
+  constructor(private readonly limit: number, private readonly windowMs: number) {}
+
+  private current(key: string) {
+    const entry = this.entries.get(key);
+    if (entry && Date.now() - entry.startedAt > this.windowMs) {
+      this.entries.delete(key);
+      return undefined;
+    }
+    return entry;
   }
-  return entry;
+
+  isBlocked(key: string) {
+    return (this.current(key)?.count ?? 0) >= this.limit;
+  }
+
+  add(key: string) {
+    const entry = this.current(key);
+    if (entry) {
+      entry.count += 1;
+      return;
+    }
+    if (this.entries.size >= MAX_ENTRIES) this.prune();
+    this.entries.set(key, { count: 1, startedAt: Date.now() });
+  }
+
+  clear(key: string) {
+    this.entries.delete(key);
+  }
+
+  /** Keeps memory bounded when someone tries very many keys: drop ended windows, then the oldest. */
+  private prune() {
+    const now = Date.now();
+    for (const [key, entry] of this.entries) if (now - entry.startedAt > this.windowMs) this.entries.delete(key);
+    for (const key of this.entries.keys()) {
+      if (this.entries.size < MAX_ENTRIES) break;
+      this.entries.delete(key);
+    }
+  }
 }
 
-export function isLoginBlocked(email: string) {
-  return (current(email)?.failures ?? 0) >= MAX_FAILURES;
-}
+const failedLogins = new WindowCounter(5, 15 * 60 * 1000);
+const signups = new WindowCounter(20, 60 * 60 * 1000);
 
-export function recordFailedLogin(email: string) {
-  const entry = current(email);
-  if (entry) entry.failures += 1;
-  else failedLogins.set(email, { failures: 1, firstFailureAt: Date.now() });
-}
+export const isLoginBlocked = (email: string) => failedLogins.isBlocked(email);
+export const recordFailedLogin = (email: string) => failedLogins.add(email);
+export const clearFailedLogins = (email: string) => failedLogins.clear(email);
 
-export function clearFailedLogins(email: string) {
-  failedLogins.delete(email);
-}
+/** Counts every signup attempt, so the "email already registered" answer can't be used to test long lists. */
+export const isSignupBlocked = (address: string) => signups.isBlocked(address);
+export const recordSignupAttempt = (address: string) => signups.add(address);

@@ -1,3 +1,5 @@
+import { parseAmountCents } from "@/lib/expenses/validation";
+
 export function formatMoney(centsValue: string, currencyCode: string) {
   const cents = BigInt(centsValue);
   const negative = cents < BigInt(0);
@@ -5,16 +7,24 @@ export function formatMoney(centsValue: string, currencyCode: string) {
   const whole = absolute / BigInt(100);
   const fraction = String(absolute % BigInt(100)).padStart(2, "0");
   const grouped = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  try { return `${negative ? "−" : ""}${new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode, minimumFractionDigits: 2, maximumFractionDigits: 2 }).formatToParts(0).find(part => part.type === "currency")?.value ?? currencyCode} ${grouped}.${fraction}`; }
-  catch { return `${negative ? "−" : ""}${currencyCode} ${grouped}.${fraction}`; }
+  let symbol = currencyCode;
+  try { symbol = new Intl.NumberFormat("en-US", { style: "currency", currency: currencyCode }).formatToParts(0).find(part => part.type === "currency")?.value ?? currencyCode; }
+  catch { /* unknown currency code: show the code itself */ }
+  return `${negative ? "−" : ""}${symbol}${/[A-Za-z]$/.test(symbol) ? " " : ""}${grouped}.${fraction}`;
 }
 
-export function currentMonth() { return new Date().toISOString().slice(0, 7); }
-export function today() { return new Date().toISOString().slice(0, 10); }
+// Business dates come from the user's calendar, not UTC: just after midnight in Beirut it is already the new day.
+export function today() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+export function currentMonth() { return today().slice(0, 7); }
 
-export async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...init, cache: "no-store", headers: { "content-type": "application/json", ...init?.headers } });
-  const result = await response.json() as { success?: boolean; data?: T; error?: { message?: string } };
-  if (!response.ok || !result.success) throw new Error(result.error?.message ?? "The request could not be completed.");
-  return result.data as T;
+// Shared browser client: handles network failures, ended sessions and non-JSON answers.
+export { apiRequest } from "@/lib/api/frontend-client";
+
+/** The API's own amount rules, so the form and the server can't disagree. Empty when the amount is valid. */
+export function amountError(value: string, adjustment = false): string {
+  try { parseAmountCents(value, adjustment); return ""; }
+  catch (error) { return error instanceof Error ? error.message : "Enter a valid amount."; }
 }

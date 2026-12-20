@@ -1,5 +1,6 @@
 import "server-only";
 import pool from "@/lib/db";
+import { requireApiUser } from "@/lib/buildings/access";
 import { requirePathId } from "@/lib/http";
 import {
   forbidden,
@@ -88,11 +89,12 @@ export async function getApartmentStatement(buildingId: string,apartmentId: stri
   if (filters.billingMonth !== undefined) {
     throw invalid("Billing-month filtering is not supported for the chronological statement.", "UNSUPPORTED_STATEMENT_FILTER");
   }
+  const user = await requireApiUser();
   const connection = await pool.getConnection();
   try {
     await connection.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
     await connection.query("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY");
-    const access = await requireStatementAccess(connection,buildingId,apartmentId);
+    const access = await requireStatementAccess(connection,buildingId,apartmentId,user.id);
     const period = resolveAuthorizedPeriod(access,filters);
     const building = await getFinancialBuilding(connection,buildingId);
     if (!building) {

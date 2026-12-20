@@ -84,34 +84,9 @@ export function AuthLayout({
           <h1 className="mt-6 text-[38px] font-medium tracking-[-0.02em] text-[#1F3D2E]">{title}</h1>
           <p className="mt-5 text-[15px] text-[#6B7F73]">{subtitle}</p>
           {children}
-          <p className="mt-10 text-center text-xs text-[#7D8F84]">
-            Demo only. Don&rsquo;t use a real password. Data resets on refresh.
-          </p>
         </div>
       </main>
     </div>
-  );
-}
-
-/* ---------- Google button + divider ---------- */
-export function GoogleButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
-  return (
-    <>
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={disabled}
-        className="mt-10 flex w-full items-center justify-center gap-4 rounded-md border border-[#E2E8E4] bg-white py-[18px] text-sm font-medium text-[#1F3D2E] transition hover:bg-[#FAFBFA] disabled:opacity-60"
-      >
-        <span className="text-lg font-bold text-[#4F8A63]">G</span>
-        Continue with Google
-      </button>
-      <div className="my-8 flex items-center gap-4">
-        <span className="h-px flex-1 bg-[#E2E8E4]" />
-        <span className="text-xs text-[#7D8F84]">or continue with email</span>
-        <span className="h-px flex-1 bg-[#E2E8E4]" />
-      </div>
-    </>
   );
 }
 

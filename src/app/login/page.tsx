@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AuthLayout,
-  GoogleButton,
   Field,
   FormError,
   SubmitButton,
@@ -74,9 +73,7 @@ export default function LoginPage() {
 
   return (
     <AuthLayout title="Welcome back." subtitle="A clear picture of your shared finances awaits.">
-      <GoogleButton disabled={loading} onClick={() => setFormError("Google sign-in isn't available yet.")} />
-
-      <form onSubmit={handleSubmit} noValidate>
+      <form onSubmit={handleSubmit} noValidate className="mt-10">
         <FormError message={formError} />
         <div className="space-y-8">
           <Field

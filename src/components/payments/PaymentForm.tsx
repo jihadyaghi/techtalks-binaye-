@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiRequestError, errorMessage } from "@/lib/api/frontend-client";
-import { centsToInput, formatCents, parseMoneyInput } from "@/lib/payments/money";
+import { centsToInput, formatCents, MAX_PAYMENT_CENTS, parseMoneyInput } from "@/lib/payments/money";
 import type { AllocationMode, ApartmentFinancialSummary, PaymentPreview } from "@/lib/payments/types";
 import { ErrorState, LoadingState, PageHeader, primaryButton, secondaryButton } from "@/components/ui/states";
 import { fetchOutstandingDues, formatMonth, newRequestKey, previewPayment, recordPayment, todayLocal, type PaymentDraft } from "./api";
@@ -73,7 +73,7 @@ export default function PaymentForm({ buildingId, buildingName, apartments, curr
   const requestKey = useRef<{ draftKey: string; key: string } | null>(null);
 
   const amountCents = useMemo(() => (amount.trim() ? parseMoneyInput(amount) : null), [amount]);
-  const amountError = !amount.trim() ? "Enter the cash amount received." : amountCents === null ? "Enter a valid amount with up to 2 decimals." : amountCents <= BigInt(0) ? "The amount must be greater than zero." : "";
+  const amountError = !amount.trim() ? "Enter the cash amount received." : amountCents === null ? "Enter a valid amount such as 1250 or 1,250.50 (a comma only separates thousands)." : amountCents <= BigInt(0) ? "The amount must be greater than zero." : amountCents > MAX_PAYMENT_CENTS ? "The payment amount is too large." : "";
   const dateError = !paymentDate ? "Choose the payment date." : paymentDate > todayLocal() ? "The payment date can't be in the future." : "";
   const apartmentError = apartmentId ? "" : "Choose an apartment.";
 
@@ -91,7 +91,7 @@ export default function PaymentForm({ buildingId, buildingName, apartments, curr
   const manualTotal = manualLines.lines.reduce((sum, line) => sum + BigInt(line.amountCents), BigInt(0));
 
   const draft: PaymentDraft | null =
-    apartmentId && amountCents && amountCents > BigInt(0) && !dateError
+    apartmentId && amountCents && !amountError && !dateError
       ? {
           apartmentId,
           amountCents: amountCents.toString(),

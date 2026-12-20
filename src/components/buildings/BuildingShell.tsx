@@ -24,7 +24,7 @@ function initials(name: string) {
 
 export function navItemsFor(
   buildingId: string,
-  role: BuildingRole
+  roles: readonly BuildingRole[]
 ): NavItem[] {
   const base = `/buildings/${buildingId}`;
 
@@ -37,16 +37,19 @@ export function navItemsFor(
   ];
 
   const isManagement =
-    role === "BUILDING_ADMIN" ||
-    role === "TREASURER";
+    roles.includes("BUILDING_ADMIN") ||
+    roles.includes("TREASURER");
 
-  if (!isManagement) {
+  // Residents always reach their own portal, also when they help manage the building.
+  if (roles.includes("RESIDENT")) {
     items.push({
       href: `${base}/resident`,
       label: "My Apartment",
       icon: "resident",
     });
+  }
 
+  if (!isManagement) {
     return items;
   }
 
@@ -56,7 +59,7 @@ export function navItemsFor(
     icon: "financial",
   });
 
-  if (role === "BUILDING_ADMIN") {
+  if (roles.includes("BUILDING_ADMIN")) {
     items.push(
       {
         href: `${base}/apartments`,
@@ -98,12 +101,12 @@ export function navItemsFor(
 }
 export default function BuildingShell({
   building,
-  role,
+  roles,
   userName,
   children,
 }: {
   building: { id: string; name: string; address: string | null };
-  role: BuildingRole;
+  roles: readonly BuildingRole[];
   userName: string;
   children: ReactNode;
 }) {
@@ -116,7 +119,7 @@ export default function BuildingShell({
         </div>
         <div className="mb-2 mt-4 hidden px-4 text-[10px] font-semibold tracking-[1.7px] text-[#9aa49f] lg:mt-12 lg:block">WORKSPACE</div>
         <div className="mt-3 lg:mt-0">
-          <BuildingNav items={navItemsFor(building.id, role)} />
+          <BuildingNav items={navItemsFor(building.id, roles)} />
         </div>
       </aside>
 
@@ -132,7 +135,7 @@ export default function BuildingShell({
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <span className="rounded-md border border-[#e4e9e6] px-3 py-2 text-[11px] text-[#49645a]">{ROLE_LABELS[role]}</span>
+            <span className="rounded-md border border-[#e4e9e6] px-3 py-2 text-[11px] text-[#49645a]">{roles.map((role) => ROLE_LABELS[role]).join(" · ")}</span>
             <span title={userName} className="grid h-10 w-10 place-items-center rounded-full bg-[#f2eee5] text-[11px] font-medium text-[#927e5d]">
               {initials(userName)}
               <span className="sr-only">Signed in as {userName}</span>

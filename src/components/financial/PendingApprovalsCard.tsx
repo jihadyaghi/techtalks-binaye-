@@ -39,7 +39,7 @@ export default function PendingApprovalsCard({buildingId,pendingApprovals}: Prop
         </span>
       </div>
       <p className="mt-1 text-sm text-[#77857d]">
-        Financial records awaiting review or issuance
+        All records awaiting review or issuance, in any month
       </p>
       <div className="mt-5 divide-y divide-[#e8ece9]">
         {items.map((item) => (

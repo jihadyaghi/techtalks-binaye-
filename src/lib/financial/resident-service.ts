@@ -1,5 +1,6 @@
 import "server-only";
 import pool from "@/lib/db";
+import { requireApiUser } from "@/lib/buildings/access";
 import { requirePathId } from "@/lib/http";
 
 import {listAuthorizedResidentApartments} from "@/lib/statements/permissions";
@@ -18,12 +19,13 @@ import type {
 
 export async function getResidentApartments(buildingId: string): Promise<ResidentApartment[]> {
   requirePathId(buildingId, "Building");
+  const user = await requireApiUser();
   const connection = await pool.getConnection();
   try {
     await connection.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
     await connection.query("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY");
     const apartments =
-      await listAuthorizedResidentApartments(connection,buildingId);
+      await listAuthorizedResidentApartments(connection,buildingId,user.id);
     const building = await getFinancialBuilding(connection,buildingId);
     if (!building) {
       throw notFound("Building");
@@ -44,12 +46,13 @@ export async function getResidentFinancialSummary(buildingId: string,apartmentId
   if (apartmentId !== undefined) {
     requirePathId(apartmentId, "Apartment");
   }
+  const user = await requireApiUser();
   const connection = await pool.getConnection();
 
   try {
     await connection.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
     await connection.query("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY");
-    const authorizedApartments = await listAuthorizedResidentApartments(connection,buildingId);
+    const authorizedApartments = await listAuthorizedResidentApartments(connection,buildingId,user.id);
     if (authorizedApartments.length === 0) {
       throw forbidden("You are not currently assigned to any apartment.");
     }

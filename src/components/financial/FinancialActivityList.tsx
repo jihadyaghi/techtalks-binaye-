@@ -38,12 +38,12 @@ export default function FinancialActivityList({items,currencyCode}: Props) {
           Recent Financial Activity
         </h2>
         <p className="mt-1 text-sm text-[#77857d]">
-          Latest expense, dues and payment events
+          Latest events in the whole building, not limited to the selected month
         </p>
       </div>
       {items.length === 0 ? (
         <div className="p-8 text-center text-sm text-[#77857d]">
-          No financial activity available for this period.
+          No financial activity yet.
         </div>
       ) : (
         <div className="divide-y divide-[#e8ece9] px-6">

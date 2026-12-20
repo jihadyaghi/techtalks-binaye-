@@ -85,17 +85,23 @@ export async function getStatementApartment(
 // Confirmed Financial Transactions
 // --------------------------------------------------
 
+// A negative issued due is a credit (docs/BIN-17 and docs/BIN-18, decision 2). It normally comes from a
+// supplemental run, but the first run of a month is negative too when corrections approved before it
+// exceed that month's expenses. Both are reported as ADJUSTMENT, so DUE entries are never negative.
 const CONFIRMED_TRANSACTIONS_SQL = `
   SELECT
     CAST(d.id AS CHAR) AS source_id,
 
     CASE
       WHEN b.batch_type = 'SUPPLEMENTAL'
+        OR d.amount_cents < 0
         THEN 'ADJUSTMENT'
       ELSE 'DUE'
     END AS transaction_type,
 
     CASE
+      WHEN d.amount_cents < 0
+        THEN 'Credit from expense corrections'
       WHEN b.batch_type = 'SUPPLEMENTAL'
         THEN 'Supplemental issued dues'
       ELSE 'Monthly issued dues'

@@ -8,7 +8,7 @@ import { HttpError } from "@/lib/http";
 
 export type BuildingRole = "BUILDING_ADMIN" | "TREASURER" | "RESIDENT";
 
-// A member can hold several roles; the strongest decides what they can do.
+// A member can hold several roles. This order is used for labels and default pages.
 const ROLE_PRIORITY: BuildingRole[] = ["BUILDING_ADMIN", "TREASURER", "RESIDENT"];
 
 export function strongestRole(codes: Iterable<string>): BuildingRole | null {
@@ -24,7 +24,10 @@ export const ROLE_LABELS: Record<BuildingRole, string> = {
 
 export type BuildingContext = {
   building: { id: string; name: string; address: string | null };
+  /** The strongest role: use it only for a default view or label, never to decide a permission. */
   role: BuildingRole;
+  /** Every role held in the building, strongest first. Permissions are the union of all of them. */
+  roles: BuildingRole[];
 };
 
 /**
@@ -67,9 +70,10 @@ WHERE b.id = ?
     [userId, buildingId],
   );
   if (rows.length === 0) return null;
-  const role = strongestRole(rows.map((row) => row.code).filter((c): c is string => Boolean(c)));
-  if (!role) return null;
-  return { building: { id: String(rows[0].id), name: rows[0].name, address: rows[0].address }, role };
+  const codes = new Set(rows.map((row) => row.code));
+  const roles = ROLE_PRIORITY.filter((role) => codes.has(role));
+  if (roles.length === 0) return null;
+  return { building: { id: String(rows[0].id), name: rows[0].name, address: rows[0].address }, role: roles[0], roles };
 }
 
 export type UserBuilding = { id: string; name: string; address: string | null; role: BuildingRole };
@@ -124,7 +128,7 @@ export async function requireApiUser(): Promise<{ id: string; name: string }> {
 export async function requireBuildingRole(userId: string, buildingId: string, allowed: readonly BuildingRole[]): Promise<BuildingContext> {
   const context = await getBuildingContext(userId, buildingId);
   if (!context) throw new HttpError(403, "You don't have access to this building.", "FORBIDDEN");
-  if (!allowed.includes(context.role)) {
+  if (!context.roles.some((role) => allowed.includes(role))) {
     throw new HttpError(403, "Your role in this building doesn't allow this action.", "FORBIDDEN");
   }
   return context;

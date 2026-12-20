@@ -10,6 +10,6 @@ export default async function OnboardingPage() {
     redirect("/login");
   }
   return (
-    <BuildingOnboarding userName={user.name || "User"} isPlatformAdmin={authorization.isPlatformAdmin}/>
+    <BuildingOnboarding userName={user.name || "User"} userEmail={user.email ?? ""} isPlatformAdmin={authorization.isPlatformAdmin}/>
   );
 }

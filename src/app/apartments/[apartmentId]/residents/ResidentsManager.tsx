@@ -837,13 +837,10 @@ function AddAssignmentForm({
 /* ---------- Layout pieces ---------- */
 function Shell({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <main className="min-h-screen bg-[#F5F7F6] px-4 py-10 sm:px-8">
-      <div className="mx-auto max-w-5xl">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5C8A6A]">Owners & tenants</p>
-        {title && <h1 className="mt-3 text-3xl font-medium tracking-[-0.02em] text-[#1F3D2E]">{title}</h1>}
-        <div className="mt-8">{children}</div>
-      </div>
-    </main>
+    <div>
+      {title && <h2 className="mb-4 text-xl font-semibold text-[#1F3D2E]">{title}</h2>}
+      {children}
+    </div>
   );
 }
 

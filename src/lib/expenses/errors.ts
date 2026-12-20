@@ -7,7 +7,7 @@ export class ExpenseError extends Error {
 
 export function expenseErrorResponse(error: unknown): Response {
   if (error instanceof ExpenseError) return Response.json({ success: false, error: { code: error.code, message: error.message } }, { status: error.status });
-  if ((error as { code?: string } | null)?.code === "ER_DUP_ENTRY") return Response.json({ success: false, error: { code: "CONFLICT", message: "A category with that name already exists." } }, { status: 409 });
+  if ((error as { code?: string } | null)?.code === "ER_DUP_ENTRY") return Response.json({ success: false, error: { code: "CONFLICT", message: "This conflicts with an existing record." } }, { status: 409 });
   console.error("Expense request failed", error);
   return Response.json({ success: false, error: { code: "INTERNAL_ERROR", message: "The request could not be completed." } }, { status: 500 });
 }

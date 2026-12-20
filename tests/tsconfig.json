@@ -9,7 +9,8 @@
     "allowImportingTsExtensions": true
   },
   "include": [
-    "**/*.ts"
+    "**/*.ts",
+    "../src/types/*.d.ts"
   ],
   "exclude": [
     "../node_modules"

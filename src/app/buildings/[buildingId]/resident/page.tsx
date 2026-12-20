@@ -18,8 +18,8 @@ export default async function ResidentPage({params}: Props) {
         backLabel="Back to my buildings"/>
     );
   }
-  const isManagement = context.role === "BUILDING_ADMIN" || context.role === "TREASURER";
-  if (isManagement) {
+  // Managers without the resident role have no apartment of their own to show.
+  if (!context.roles.includes("RESIDENT")) {
     redirect(`/buildings/${buildingId}/financial`);
   }
   return (

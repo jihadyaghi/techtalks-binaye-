@@ -23,7 +23,7 @@ export default async function BuildingLayout({ children, params }: { children: R
   }
 
   return (
-    <BuildingShell building={context.building} role={context.role} userName={user.name ?? user.email ?? "You"}>
+    <BuildingShell building={context.building} roles={context.roles} userName={user.name ?? user.email ?? "You"}>
       {children}
     </BuildingShell>
   );

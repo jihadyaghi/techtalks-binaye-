@@ -57,7 +57,7 @@ export default function ApartmentList({
       <PageHeader
         crumbs={[{ label: "Workspace", href: "/dashboard" }, { label: buildingName }, { label: "Apartments" }]}
         title="Apartments"
-        description={`Apartments registered in ${buildingName}. Financial status determines whether an apartment is eligible for contribution shares.; financial status decides whether an apartment takes part in shares and dues.`}
+        description={`Apartments registered in ${buildingName}. Financial status decides whether an apartment takes part in shares and dues.`}
         action={canManage ? <Link href={`/buildings/${buildingId}/apartments/new`} className={primaryButton}>Add apartment</Link> : undefined}
       />
 
