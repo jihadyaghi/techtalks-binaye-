@@ -1,8 +1,10 @@
 "use server";
 
+import { headers } from "next/headers";
 import { AuthError } from "next-auth";
 import { signIn, signOut } from "@/auth";
 import { hashPassword } from "@/lib/auth/password";
+import { isSignupBlocked, recordSignupAttempt } from "@/lib/auth/rate-limit";
 import { createUser, EmailTakenError } from "@/lib/auth/users";
 import { signupSchema } from "@/lib/auth/validation";
 
@@ -37,6 +39,10 @@ export async function signup(name: string, email: string, password: string): Pro
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid details." };
   }
+
+  const address = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+  if (isSignupBlocked(address)) return { ok: false, error: "Too many sign-up attempts. Try again in an hour." };
+  recordSignupAttempt(address);
 
   try {
     await createUser({

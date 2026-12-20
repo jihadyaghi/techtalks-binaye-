@@ -4,7 +4,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { allocateFifo, reversalMatchesOriginal, validateAllocations } from "@/lib/payments/allocation";
 import { compareDuesFifo, computeFinancialPosition, settlementStatusFor, type DueAllocationTotals, type IssuedDueRecord } from "@/lib/payments/balance";
-import { centsToInput, formatCents, parseMoneyInput } from "@/lib/payments/money";
+import { centsToInput, formatCents, MAX_PAYMENT_CENTS, parseMoneyInput } from "@/lib/payments/money";
 import { parseListFilters, parseRecordInput, parseRejectInput, validateSelfApprovalReason } from "@/lib/payments/validation";
 
 const c = (value: number | string) => BigInt(value);
@@ -159,6 +159,25 @@ describe("money helpers", () => {
     assert.equal(parseMoneyInput("-5"), null);
     assert.equal(parseMoneyInput("1.234"), null);
     assert.equal(parseMoneyInput("abc"), null);
+  });
+  it("accepts commas only as complete thousands groups", () => {
+    assert.equal(parseMoneyInput("1,000"), c(100000));
+    assert.equal(parseMoneyInput("12,500.5"), c(1250050));
+    assert.equal(parseMoneyInput(" 1,234,567.89 "), c(123456789));
+    assert.equal(parseMoneyInput("999,999,999,999.99"), BigInt("99999999999999"));
+  });
+  it("refuses ambiguous or malformed amounts instead of reinterpreting them", () => {
+    for (const value of ["12,50", "1,,000", ",100", "100,", "1234,567", "1,00", "0,500", "1,000,00", "1.000,50", "1,234.5,6", "1 000",
+      "12x34", "1e3", "1E3", "0x10", "+5", "-5", "5-", "$5", "5.", ".5", "1.2.3", "12.345", "007", "", " ", "NaN", "Infinity", "١٢"]) {
+      assert.equal(parseMoneyInput(value), null, `"${value}" must be refused`);
+    }
+  });
+  it("keeps the boundaries exact", () => {
+    assert.equal(parseMoneyInput("0"), c(0)); // the form and the API refuse zero payments separately
+    assert.equal(parseMoneyInput("0.01"), c(1));
+    assert.equal(parseMoneyInput("1000000000"), MAX_PAYMENT_CENTS);
+    assert.equal(parseMoneyInput("999999999999.99"), BigInt("99999999999999"));
+    assert.equal(parseMoneyInput("1000000000000"), null);
   });
   it("formats cents", () => {
     assert.equal(formatCents(c(123456), "USD"), "$1,234.56");

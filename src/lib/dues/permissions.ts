@@ -5,30 +5,15 @@
 // A member may hold several roles; each action checks the role it needs.
 // Platform admins get no automatic access (same rule as share management).
 import "server-only";
-import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import type { PoolConnection } from "mysql2/promise";
 import type { BuildingRole } from "@/lib/buildings/access";
+import { loadRoleCodes } from "@/lib/payments/permissions";
 import { DuesError } from "./errors";
 import type { DuesPermissions } from "./types";
 
 /** Roles of an ACTIVE member in an approved, active building. Empty when there is no access. */
-export async function getDuesRoles(connection: PoolConnection, userId: string, buildingId: string): Promise<Set<BuildingRole>> {
-  const [rows] = await connection.execute<(RowDataPacket & { code: string })[]>(
-    `SELECT r.code
-       FROM building_memberships m
-       JOIN buildings b ON b.id = m.building_id AND b.is_active = 1
-       JOIN users u ON u.id = m.user_id AND u.is_active = 1
-       JOIN membership_roles mr ON mr.membership_id = m.id
-       JOIN roles r ON r.id = mr.role_id
-      WHERE m.building_id = ?
-        AND m.user_id = ?
-        AND m.status = 'ACTIVE'
-        AND EXISTS (
-          SELECT 1 FROM building_requests br
-           WHERE br.approved_building_id = b.id AND br.status = 'APPROVED'
-        )`,
-    [buildingId, userId],
-  );
-  return new Set(rows.map((row) => row.code as BuildingRole));
+export async function getDuesRoles(connection: PoolConnection, userId: string, buildingId: string, lock = false): Promise<Set<BuildingRole>> {
+  return (await loadRoleCodes(connection, userId, buildingId, lock)) as Set<BuildingRole>;
 }
 
 export function permissionsFor(roles: Set<BuildingRole>): DuesPermissions {
@@ -42,8 +27,9 @@ export async function requireDuesPermission(
   userId: string,
   buildingId: string,
   needed: keyof DuesPermissions,
+  lock = false,
 ): Promise<DuesPermissions> {
-  const permissions = permissionsFor(await getDuesRoles(connection, userId, buildingId));
+  const permissions = permissionsFor(await getDuesRoles(connection, userId, buildingId, lock));
   if (!permissions.canView) {
     throw new DuesError(403, "You don't have access to monthly dues for this building.", "FORBIDDEN");
   }

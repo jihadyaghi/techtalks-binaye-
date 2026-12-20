@@ -1,26 +1,35 @@
 import "server-only";
-import type { PoolConnection, RowDataPacket } from "mysql2/promise";
-import type { ExpenseRole } from "./types";
+import type { PoolConnection } from "mysql2/promise";
+import { loadRoleCodes } from "@/lib/payments/permissions";
 import { ExpenseError } from "./errors";
+import { expensePermissionsFor } from "./policy";
+import type { ExpensePermissions } from "./types";
 
-export async function getExpenseBuildingRole(connection: PoolConnection, userId: string, buildingId: string): Promise<ExpenseRole | null> {
-  const [rows] = await connection.execute<(RowDataPacket & { code: string })[]>(
-    `SELECT r.code FROM building_memberships m
-       JOIN buildings b ON b.id=m.building_id JOIN users u ON u.id=m.user_id
-       JOIN membership_roles mr ON mr.membership_id=m.id JOIN roles r ON r.id=mr.role_id
-      WHERE m.building_id=? AND m.user_id=? AND m.status='ACTIVE' AND b.is_active=1 AND u.is_active=1`,
-    [buildingId, userId],
-  );
-  const codes = new Set(rows.map(row => row.code));
-  if (codes.has("BUILDING_ADMIN")) return "BUILDING_ADMIN";
-  if (codes.has("TREASURER")) return "TREASURER";
-  if (codes.has("RESIDENT")) return "RESIDENT";
-  return null;
+const ACTION_MESSAGES: Record<keyof ExpensePermissions, string> = {
+  canView: "You do not have permission to access expenses for this building.",
+  canRecord: "Only treasurers can record, edit or correct expenses.",
+  canReview: "Only building administrators can approve or reject expenses.",
+  canManageCategories: "Only building administrators can manage expense categories.",
+};
+
+/**
+ * Expense permissions of an ACTIVE member of an active, approved building (same role lookup as payments
+ * and dues). With lock = true the membership rows are read FOR SHARE, so inside a transaction the result
+ * is the current one and can't change before the commit.
+ */
+export async function loadExpensePermissions(connection: PoolConnection, userId: string, buildingId: string, lock = false): Promise<ExpensePermissions> {
+  return expensePermissionsFor(await loadRoleCodes(connection, userId, buildingId, lock));
 }
 
-export async function requireExpenseRole(connection: PoolConnection, userId: string, buildingId: string, allowed: readonly ExpenseRole[]) {
-  if (!/^\d+$/.test(buildingId)) throw new ExpenseError(400, "Building ID is invalid.", "INVALID_BUILDING");
-  const role = await getExpenseBuildingRole(connection, userId, buildingId);
-  if (!role || !allowed.includes(role)) throw new ExpenseError(403, "You do not have permission to access expenses for this building.", "FORBIDDEN");
-  return role;
+export async function requireExpensePermission(
+  connection: PoolConnection,
+  userId: string,
+  buildingId: string,
+  action: keyof ExpensePermissions,
+  lock = false,
+): Promise<ExpensePermissions> {
+  const permissions = await loadExpensePermissions(connection, userId, buildingId, lock);
+  if (!permissions.canView) throw new ExpenseError(403, ACTION_MESSAGES.canView, "FORBIDDEN");
+  if (!permissions[action]) throw new ExpenseError(403, ACTION_MESSAGES[action], "FORBIDDEN");
+  return permissions;
 }

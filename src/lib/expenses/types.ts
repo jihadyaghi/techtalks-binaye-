@@ -1,6 +1,8 @@
+import type { ExpenseApprovalRule } from "./policy";
+
 export type ExpenseStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type ExpenseEntryType = "EXPENSE" | "ADJUSTMENT";
-export type ExpenseRole = "BUILDING_ADMIN" | "TREASURER" | "RESIDENT";
+export type ExpensePermissions = { canView: boolean; canRecord: boolean; canReview: boolean; canManageCategories: boolean };
 
 export type Expense = {
   id: string;
@@ -24,6 +26,9 @@ export type Expense = {
   reviewedAt: string | null;
   rejectionReason: string | null;
 };
+
+/** A listed expense. approvalRule is set only for pending entries the current user may review. */
+export type ReviewableExpense = Expense & { approvalRule: ExpenseApprovalRule | null };
 
 export type ExpenseCategory = { id: string; name: string; isDefault: boolean; isActive: boolean };
 export type ExpenseSummary = { approvedTotalCents: string; pendingCount: number; approvedCount: number; rejectedCount: number };

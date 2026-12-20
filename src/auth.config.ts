@@ -45,9 +45,17 @@ export const authConfig = {
       if (isLoggedIn) return true;
 
       if (pathname.startsWith("/api/")) {
-        return Response.json({ error: "Unauthorized" }, { status: 401 });
+        // Same envelope as the API routes, so every client shows the message.
+        return Response.json(
+          { success: false, error: { code: "UNAUTHENTICATED", message: "Your session has ended. Please sign in again." }, message: "Your session has ended. Please sign in again." },
+          { status: 401 },
+        );
       }
-      return false; // redirect to /login?callbackUrl=...
+      // Only the path, not the whole address: behind a proxy the server may see another host than the browser,
+      // and the login page ignores an address that isn't its own.
+      const loginUrl = new URL("/login", request.nextUrl);
+      loginUrl.searchParams.set("callbackUrl", pathname + request.nextUrl.search);
+      return Response.redirect(loginUrl);
     },
   },
 } satisfies NextAuthConfig;

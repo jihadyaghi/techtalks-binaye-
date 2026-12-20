@@ -19,5 +19,5 @@ export default async function DuesBatchPage({ params }: { params: Promise<{ buil
     );
   }
 
-  return <DuesBatchDetails buildingId={buildingId} buildingName={context.building.name} batchId={batchId} />;
+  return <DuesBatchDetails key={batchId} buildingId={buildingId} buildingName={context.building.name} batchId={batchId} />;
 }

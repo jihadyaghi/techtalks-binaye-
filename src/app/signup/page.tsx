@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AuthLayout,
-  GoogleButton,
   Field,
   FormError,
   SubmitButton,
@@ -53,9 +52,7 @@ export default function SignupPage() {
 
   return (
     <AuthLayout title="Make yourself at home." subtitle="Create an account to register or join your building.">
-      <GoogleButton disabled={loading} onClick={() => setFormError("Google sign-in isn't available yet.")} />
-
-      <form onSubmit={handleSubmit} noValidate>
+      <form onSubmit={handleSubmit} noValidate className="mt-10">
         <FormError message={formError} />
         <div className="space-y-8">
           <Field

@@ -14,5 +14,5 @@ export default async function PaymentDetailsPage({ params, searchParams }: { par
   }
 
   const notice = recorded ? "Payment recorded. It is pending until a building administrator approves it." : requested ? "Reversal requested. It is pending until a building administrator approves it." : undefined;
-  return <PaymentDetails buildingId={buildingId} buildingName={page.context.building.name} paymentId={paymentId} notice={notice} />;
+  return <PaymentDetails key={paymentId} buildingId={buildingId} buildingName={page.context.building.name} paymentId={paymentId} notice={notice} />;
 }
